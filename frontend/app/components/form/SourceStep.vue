@@ -2,7 +2,7 @@
 import type { ResourceType } from "~/composables/useCelcatUrlParser";
 import type { SourceMode } from "~/composables/useCalendarForm";
 
-defineProps<{
+const props = defineProps<{
     urlError: string;
     detected: {
         baseUrl: string;
@@ -23,6 +23,18 @@ const RESOURCE_TYPE_OPTIONS: { value: ResourceType; label: string }[] = [
     { value: "module", label: "Matière" },
     { value: "room", label: "Salle" },
 ];
+const SEARCH_LABELS: Record<ResourceType, string> = {
+    group: "Rechercher un groupe",
+    module: "Rechercher une matière",
+    room: "Rechercher une salle",
+};
+const searchLabel = computed(() => SEARCH_LABELS[resourceType.value]);
+const detectedTypeLabel = computed(
+    () =>
+        RESOURCE_TYPE_OPTIONS.find(
+            (o) => o.value === props.detected?.resourceType,
+        )?.label,
+);
 </script>
 
 <template>
@@ -34,6 +46,18 @@ const RESOURCE_TYPE_OPTIONS: { value: ResourceType; label: string }[] = [
                 type="button"
                 class="px-4 py-2 font-mono text-xs uppercase tracking-wide transition-colors"
                 :class="
+                    mode === 'manual'
+                        ? 'bg-ink text-paper dark:bg-paper dark:text-graphite'
+                        : 'text-mist dark:text-smoke'
+                "
+                @click="mode = 'manual'"
+            >
+                Rechercher
+            </button>
+            <button
+                type="button"
+                class="px-4 py-2 font-mono text-xs uppercase tracking-wide transition-colors"
+                :class="
                     mode === 'url'
                         ? 'bg-ink text-paper dark:bg-paper dark:text-graphite'
                         : 'text-mist dark:text-smoke'
@@ -41,18 +65,6 @@ const RESOURCE_TYPE_OPTIONS: { value: ResourceType; label: string }[] = [
                 @click="mode = 'url'"
             >
                 Lien Celcat
-            </button>
-            <button
-                type="button"
-                class="px-4 py-2 font-mono text-xs uppercase tracking-wide transition-colors"
-                :class="
-                    mode === 'manual'
-                        ? 'bg-ink text-paper dark:bg-paper dark:text-graphite'
-                        : 'text-mist dark:text-smoke'
-                "
-                @click="mode = 'manual'"
-            >
-                Manuel
             </button>
         </div>
 
@@ -80,11 +92,7 @@ const RESOURCE_TYPE_OPTIONS: { value: ResourceType; label: string }[] = [
                     >
                     {{ detected.resourceId }}
                     <span class="text-mist dark:text-smoke"
-                        >({{
-                            RESOURCE_TYPE_OPTIONS.find(
-                                (o) => o.value === detected.resourceType,
-                            )?.label
-                        }})</span
+                        >({{ detectedTypeLabel }})</span
                     >
                 </p>
                 <p>
@@ -118,10 +126,11 @@ const RESOURCE_TYPE_OPTIONS: { value: ResourceType; label: string }[] = [
                     </select>
                 </span>
             </label>
-            <FormTextField
+            <FormResourceSearch
                 v-model="resourceId"
-                label="Identifiant (federation id)"
-                placeholder="M1 CMI OSIA parcours OPTIM"
+                :label="searchLabel"
+                :resource-type="resourceType"
+                :base-url="baseUrl"
             />
             <FormTextField
                 v-model="baseUrl"

@@ -54,8 +54,10 @@ function resetToDefaults() {
 
             <div v-if="enabled" class="space-y-4">
                 <p class="text-xs text-mist dark:text-smoke">
-                    Si activé, les couleurs d'origine de Celcat seront ignorées.
-                    Seuls les types définis ci-dessous auront une couleur.
+                    Seuls les types définis ci-dessous auront une couleur (le
+                    nom doit correspondre exactement au type Celcat, ex.
+                    « TD Machine »). Toutes les applications ne gèrent pas
+                    les couleurs par événement.
                 </p>
 
                 <div class="space-y-3">

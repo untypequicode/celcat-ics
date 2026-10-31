@@ -40,7 +40,7 @@ export function useCalendarForm() {
   );
   const { parse } = useCelcatUrlParser();
 
-  const mode = ref<SourceMode>("url");
+  const mode = ref<SourceMode>("manual");
 
   // Source
   const celcatUrl = ref("");
@@ -146,7 +146,8 @@ export function useCalendarForm() {
 
     const params = new URLSearchParams();
     params.set("resource_type", resourceType.value);
-    params.set("resource_id", resourceId.value.trim());
+    // Pas de trim : certains identifiants Celcat se terminent par un espace significatif.
+    params.set("resource_id", resourceId.value);
     if (rolling.value) {
       params.set("past_days", String(pastDays.value));
       params.set("future_days", String(futureDays.value));

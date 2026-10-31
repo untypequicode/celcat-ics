@@ -14,10 +14,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::sync::Mutex;
+use store::BlockStore;
 use tower_http::cors::{Any, CorsLayer};
 use tracing::{error, info, warn};
 
 mod celcat;
+mod store;
 
 #[derive(Deserialize, Clone)]
 pub struct Config {
@@ -41,6 +43,11 @@ pub struct Config {
     /// Durée pendant laquelle une donnée périmée reste utilisable si Celcat est injoignable.
     #[serde(default = "default_stale_ttl")]
     pub stale_ttl_seconds: u64,
+    /// Délai pendant lequel un bloc devenu soudainement vide est ignoré (protection contre les pannes).
+    #[serde(default = "default_empty_confirm")]
+    pub empty_confirm_seconds: u64,
+    /// Dossier du cache disque (vide = cache en mémoire uniquement).
+    pub cache_dir: Option<String>,
     /// Hôtes autorisés pour `base_url`, séparés par des virgules (vide = tous les hôtes publics).
     pub allowed_base_hosts: Option<String>,
     #[serde(default = "default_cors")]
@@ -54,23 +61,23 @@ fn default_sleep() -> f32 { 0.2 }
 fn default_timeout() -> u64 { 20 }
 fn default_cache_ttl() -> u64 { 300 }
 fn default_stale_ttl() -> u64 { 30 * 24 * 3600 }
+fn default_empty_confirm() -> u64 { 3600 }
 fn default_cors() -> String { "*".into() }
-
-/// Données brutes d'un bloc de dates, avec l'instant de récupération.
-#[derive(Clone)]
-pub struct CachedBlock {
-    pub events: Arc<Vec<Value>>,
-    pub fetched_at: std::time::Instant,
-}
 
 // L'état partagé entre toutes les requêtes (Thread-safe)
 pub struct AppState {
     pub config: Config,
     pub http_client: reqwest::Client,
     /// Événements bruts par bloc de dates. Conservés `stale_ttl` : sert de secours si Celcat tombe.
-    pub blocks: Cache<String, CachedBlock>,
+    pub blocks: BlockStore,
     /// Verrous par bloc pour que deux requêtes simultanées ne sollicitent Celcat qu'une fois.
     pub locks: Cache<String, Arc<Mutex<()>>>,
+    /// Instances Celcat qui viennent d'échouer (disjoncteur, 60 s).
+    pub celcat_down: Cache<String, ()>,
+    /// Depuis quand un bloc est revenu vide alors qu'il contenait des cours.
+    pub empty_since: Cache<String, u64>,
+    /// Résultats de recherche de ressources (1 h).
+    pub search_cache: Cache<String, Arc<Vec<Value>>>,
 }
 
 #[derive(Deserialize)]
@@ -96,6 +103,15 @@ struct CalendarQuery {
 
 fn default_disposition() -> String { "inline".into() }
 
+#[derive(Deserialize)]
+struct ResourcesQuery {
+    resource_type: Option<String>,
+    q: Option<String>,
+    base_url: Option<String>,
+}
+
+type HttpError = (StatusCode, String);
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     // Initialisation des logs
@@ -108,19 +124,28 @@ async fn main() -> anyhow::Result<()> {
 
     let http_client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(config.request_timeout_seconds))
+        .connect_timeout(std::time::Duration::from_secs(5))
         .redirect(reqwest::redirect::Policy::none())
         .build()?;
 
-    let blocks = Cache::builder()
-        .max_capacity(5_000)
-        .time_to_live(std::time::Duration::from_secs(config.stale_ttl_seconds.max(config.cache_ttl_seconds)))
-        .build();
-    let locks = Cache::builder()
-        .max_capacity(5_000)
-        .time_to_idle(std::time::Duration::from_secs(120))
-        .build();
+    let cache_dir = config.cache_dir.as_deref().map(str::trim).filter(|d| !d.is_empty()).map(std::path::PathBuf::from);
+    let blocks = BlockStore::new(cache_dir, config.stale_ttl_seconds.max(config.cache_ttl_seconds)).await;
+    info!(
+        "Cache : frais {} s, secours {} j, disque {}",
+        config.cache_ttl_seconds,
+        config.stale_ttl_seconds / 86_400,
+        if blocks.disk_enabled() { "activé" } else { "désactivé (CACHE_DIR non défini)" }
+    );
 
-    let state = Arc::new(AppState { config: config.clone(), http_client, blocks, locks });
+    let state = Arc::new(AppState {
+        config: config.clone(),
+        http_client,
+        blocks,
+        locks: Cache::builder().max_capacity(5_000).time_to_idle(std::time::Duration::from_secs(120)).build(),
+        celcat_down: Cache::builder().time_to_live(std::time::Duration::from_secs(60)).build(),
+        empty_since: Cache::builder().max_capacity(5_000).time_to_live(std::time::Duration::from_secs(86_400)).build(),
+        search_cache: Cache::builder().max_capacity(2_000).time_to_live(std::time::Duration::from_secs(3_600)).build(),
+    });
 
     let cors = if config.cors_origins.trim() == "*" {
         CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any)
@@ -132,31 +157,59 @@ async fn main() -> anyhow::Result<()> {
             .collect();
         CorsLayer::new().allow_origin(origins).allow_methods(Any).allow_headers(Any)
     };
+    let cors = cors.expose_headers([
+        header::HeaderName::from_static("x-cache"),
+        header::HeaderName::from_static("x-data-age"),
+    ]);
 
     let app = Router::new()
         .route("/", get(root_handler))
         .route("/health", get(health_handler))
         .route("/calendar.ics", get(calendar_handler))
+        .route("/resources", get(resources_handler))
         .layer(cors)
         .with_state(state);
 
     let addr = "0.0.0.0:8000";
     info!("Serveur démarré sur http://{}", addr);
     let listener = TcpListener::bind(addr).await?;
-    axum::serve(listener, app).await?;
+    axum::serve(listener, app).with_graceful_shutdown(shutdown_signal()).await?;
 
     Ok(())
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let term = async {
+        if let Ok(mut s) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            s.recv().await;
+        }
+    };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<()>();
+    tokio::select! { _ = ctrl_c => {}, _ = term => {} }
+    info!("Arrêt du serveur");
 }
 
 async fn root_handler() -> axum::Json<serde_json::Value> {
     axum::Json(serde_json::json!({
         "name": "celcat-to-ics (Rust)",
-        "calendar_endpoint": "/calendar.ics"
+        "calendar_endpoint": "/calendar.ics",
+        "resources_endpoint": "/resources?resource_type=group&q=..."
     }))
 }
 
-async fn health_handler() -> axum::Json<serde_json::Value> {
-    axum::Json(serde_json::json!({ "status": "ok" }))
+async fn health_handler(State(state): State<Arc<AppState>>) -> axum::Json<serde_json::Value> {
+    let base = state.config.celcat_base_url.trim_end_matches('/');
+    axum::Json(serde_json::json!({
+        "status": "ok",
+        "cached_blocks": state.blocks.mem_entries(),
+        "disk_cache": state.blocks.disk_enabled(),
+        "celcat_recently_down": state.celcat_down.get(base).await.is_some(),
+    }))
 }
 
 /// Refuse les URL qui permettraient d'utiliser le serveur comme relais vers un réseau interne.
@@ -174,10 +227,20 @@ fn validate_base_url(base_url: &str, allowed: Option<&str>) -> Result<(), String
         return Ok(());
     }
 
-    let private_name = host == "localhost" || host.ends_with(".local") || host.ends_with(".internal") || !host.contains('.') && host.parse::<std::net::IpAddr>().is_err();
+    let private_name = host == "localhost"
+        || host.ends_with(".localhost")
+        || host.ends_with(".local")
+        || host.ends_with(".internal")
+        || (!host.contains('.') && !host.contains(':'));
     let private_ip = match url.host() {
         Some(url::Host::Ipv4(ip)) => ip.is_private() || ip.is_loopback() || ip.is_link_local() || ip.is_unspecified(),
-        Some(url::Host::Ipv6(ip)) => ip.is_loopback() || ip.is_unspecified() || (ip.segments()[0] & 0xfe00) == 0xfc00 || (ip.segments()[0] & 0xffc0) == 0xfe80,
+        Some(url::Host::Ipv6(ip)) => {
+            ip.is_loopback()
+                || ip.is_unspecified()
+                || (ip.segments()[0] & 0xfe00) == 0xfc00
+                || (ip.segments()[0] & 0xffc0) == 0xfe80
+                || ip.to_ipv4_mapped().is_some()
+        }
         _ => false,
     };
     if private_name || private_ip {
@@ -186,14 +249,61 @@ fn validate_base_url(base_url: &str, allowed: Option<&str>) -> Result<(), String
     Ok(())
 }
 
-async fn calendar_handler(
-    State(state): State<Arc<AppState>>,
-    Query(params): Query<CalendarQuery>,
-) -> Result<Response, (StatusCode, String)> {
-    let res_type = params.resource_type.unwrap_or_else(|| "group".into()).to_lowercase();
+fn resolve_base_url(state: &AppState, param: Option<String>) -> Result<String, HttpError> {
+    let base_url = param.filter(|b| !b.trim().is_empty()).unwrap_or(state.config.celcat_base_url.clone());
+    let base_url = base_url.trim().trim_end_matches('/').to_string();
+    validate_base_url(&base_url, state.config.allowed_base_hosts.as_deref()).map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(base_url)
+}
+
+fn parse_resource_type(raw: Option<String>) -> Result<String, HttpError> {
+    let res_type = raw.unwrap_or_else(|| "group".into()).trim().to_lowercase();
     if !["group", "module", "room"].contains(&res_type.as_str()) {
         return Err((StatusCode::BAD_REQUEST, "resource_type invalide (group, module ou room)".into()));
     }
+    Ok(res_type)
+}
+
+async fn resources_handler(
+    State(state): State<Arc<AppState>>,
+    Query(params): Query<ResourcesQuery>,
+) -> Result<axum::Json<Value>, HttpError> {
+    let res_type = parse_resource_type(params.resource_type)?;
+    let base_url = resolve_base_url(&state, params.base_url)?;
+    let q = params.q.unwrap_or_default().trim().to_string();
+    if q.chars().count() < 2 {
+        return Ok(axum::Json(serde_json::json!({ "results": [] })));
+    }
+    if q.chars().count() > 100 {
+        return Err((StatusCode::BAD_REQUEST, "Recherche trop longue".into()));
+    }
+
+    let key = format!("{}|{}|{}", base_url, res_type, q.to_lowercase());
+    let results = match state.search_cache.get(&key).await {
+        Some(r) => r,
+        None => {
+            let r = celcat::search_resources(&state, &base_url, &res_type, &q).await.map_err(|e| {
+                warn!("Recherche Celcat impossible: {}", e);
+                (StatusCode::BAD_GATEWAY, e.to_string())
+            })?;
+            let r = Arc::new(r);
+            state.search_cache.insert(key, r.clone()).await;
+            r
+        }
+    };
+    Ok(axum::Json(serde_json::json!({ "results": results.as_ref() })))
+}
+
+fn valid_date(d: NaiveDate) -> bool {
+    (2000..=2100).contains(&chrono::Datelike::year(&d))
+}
+
+async fn calendar_handler(
+    State(state): State<Arc<AppState>>,
+    req_headers: HeaderMap,
+    Query(params): Query<CalendarQuery>,
+) -> Result<Response, HttpError> {
+    let res_type = parse_resource_type(params.resource_type)?;
 
     let default_id = if res_type == "group" { state.config.celcat_default_group.clone() } else { None };
     let res_id = params.resource_id.or(params.group).or(default_id).unwrap_or_default();
@@ -206,38 +316,55 @@ async fn calendar_handler(
     let cookie = params.cookie.or(state.config.celcat_cookie.clone()).unwrap_or_default();
     let cookie = cookie.trim().to_string();
 
+    let max_range = state.config.max_range_days;
     let today = Utc::now().with_timezone(&Paris).date_naive();
     let start = match (params.start, params.past_days) {
         (Some(s), _) => s,
-        (None, Some(d)) => today - Duration::days(d.clamp(0, state.config.max_range_days)),
-        (None, None) => today - Duration::days(state.config.default_past_days),
+        (None, Some(d)) => today - Duration::days(d.clamp(0, max_range)),
+        (None, None) => today - Duration::days(state.config.default_past_days.clamp(0, max_range)),
     };
+    if !valid_date(start) {
+        return Err((StatusCode::BAD_REQUEST, "start doit être entre 2000 et 2100".into()));
+    }
     let end = match (params.end, params.future_days) {
         (Some(e), _) => e,
-        (None, Some(d)) => today + Duration::days(d.clamp(0, state.config.max_range_days)),
-        (None, None) => start.max(today) + Duration::days(state.config.default_range_days),
+        (None, Some(d)) => today + Duration::days(d.clamp(0, max_range)),
+        (None, None) => start.max(today) + Duration::days(state.config.default_range_days.clamp(0, max_range)),
     };
+    if !valid_date(end) {
+        return Err((StatusCode::BAD_REQUEST, "end doit être entre 2000 et 2100".into()));
+    }
 
     if end < start {
         return Err((StatusCode::BAD_REQUEST, "end doit être postérieur ou égal à start".into()));
     }
-    if (end - start).num_days() > state.config.max_range_days {
-        return Err((StatusCode::BAD_REQUEST, format!("Période trop longue (maximum {} jours)", state.config.max_range_days)));
+    if (end - start).num_days() > max_range {
+        return Err((StatusCode::BAD_REQUEST, format!("Période trop longue (maximum {} jours)", max_range)));
     }
 
-    let base_url = params.base_url.unwrap_or(state.config.celcat_base_url.clone());
-    let base_url = base_url.trim().trim_end_matches('/').to_string();
-    validate_base_url(&base_url, state.config.allowed_base_hosts.as_deref()).map_err(|e| (StatusCode::BAD_REQUEST, e))?;
-
+    let base_url = resolve_base_url(&state, params.base_url)?;
     let cal_name = params.calendar_name.filter(|n| !n.trim().is_empty()).unwrap_or(res_id.trim().to_string());
 
-    let custom_colors: Option<HashMap<String, String>> = match params.colors {
-        Some(ref c) => Some(serde_json::from_str(c).map_err(|_| (StatusCode::BAD_REQUEST, "JSON colors invalide".into()))?),
-        None => None,
+    let custom_colors: Option<HashMap<String, String>> = match params.colors.as_deref().map(str::trim) {
+        Some(c) if !c.is_empty() => {
+            Some(serde_json::from_str(c).map_err(|_| (StatusCode::BAD_REQUEST, "JSON colors invalide".into()))?)
+        }
+        _ => None,
     };
 
     let result = celcat::generate_calendar(
-        &state, &base_url, &res_type, &res_id, start, end, &cookie, &cal_name, custom_colors, params.no_cache,
+        &state,
+        celcat::CalendarRequest {
+            base_url: &base_url,
+            res_type: &res_type,
+            res_id: &res_id,
+            start,
+            end,
+            cookie: &cookie,
+            cal_name: &cal_name,
+            custom_colors,
+            no_cache: params.no_cache,
+        },
     )
     .await;
 
@@ -246,7 +373,7 @@ async fn calendar_handler(
             for line in out.logs.iter() {
                 warn!("{}", line);
             }
-            build_response(&out, &res_id, &params.disposition, state.config.cache_ttl_seconds)
+            Ok(build_response(&out, &res_id, &params.disposition, state.config.cache_ttl_seconds, &req_headers))
         }
         Err(e) => {
             error!("Erreur génération Celcat: {}", e);
@@ -259,12 +386,9 @@ async fn calendar_handler(
     }
 }
 
-fn build_response(
-    out: &celcat::CalendarOutput,
-    res_id: &str,
-    disposition: &str,
-    max_age: u64,
-) -> Result<Response, (StatusCode, String)> {
+fn build_response(out: &celcat::CalendarOutput, res_id: &str, disposition: &str, max_age: u64, req_headers: &HeaderMap) -> Response {
+    use sha2::{Digest, Sha256};
+
     let disposition = if disposition == "attachment" { "attachment" } else { "inline" };
     let safe: String = res_id
         .trim()
@@ -272,19 +396,34 @@ fn build_response(
         .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' { c } else { '-' })
         .collect();
     let filename = format!("{}.ics", if safe.is_empty() { "calendar" } else { &safe });
+    let etag = format!("\"{}\"", &hex::encode(Sha256::digest(&out.ics))[..32]);
 
     let mut headers = HeaderMap::new();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/calendar; charset=utf-8"));
     if let Ok(v) = HeaderValue::from_str(&format!("{}; filename=\"{}\"", disposition, filename)) {
         headers.insert(header::CONTENT_DISPOSITION, v);
     }
-    // Un calendrier servi à partir de données périmées ne doit pas être mis en cache par les proxys.
+    // Un calendrier servi depuis le cache de secours ne doit pas être gardé par les proxys.
     let cache_control = if out.stale { "no-cache".to_string() } else { format!("public, max-age={}", max_age) };
     if let Ok(v) = HeaderValue::from_str(&cache_control) {
         headers.insert(header::CACHE_CONTROL, v);
     }
+    if let Ok(v) = HeaderValue::from_str(&etag) {
+        headers.insert(header::ETAG, v);
+    }
     headers.insert("x-cache", HeaderValue::from_static(if out.stale { "STALE" } else if out.from_cache { "HIT" } else { "MISS" }));
-    headers.insert("access-control-expose-headers", HeaderValue::from_static("x-cache"));
+    if let Ok(v) = HeaderValue::from_str(&(out.oldest_ms / 1000).to_string()) {
+        headers.insert("x-data-age", v);
+    }
 
-    Ok((headers, out.ics.clone()).into_response())
+    let not_modified = req_headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.split(',').any(|t| t.trim() == etag || t.trim() == "*"))
+        .unwrap_or(false);
+    if not_modified {
+        return (StatusCode::NOT_MODIFIED, headers).into_response();
+    }
+
+    (headers, out.ics.clone()).into_response()
 }

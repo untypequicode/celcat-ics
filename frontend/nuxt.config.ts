@@ -75,6 +75,10 @@ export default defineNuxtConfig({
       // Laisser vide pour une détection automatique depuis la requête
       // entrante ; surchargeable via NUXT_PUBLIC_SITE_URL en production.
       siteUrl: "",
+      // Codes de vérification Google Search Console / Bing Webmaster Tools
+      // (NUXT_PUBLIC_GOOGLE_SITE_VERIFICATION / NUXT_PUBLIC_BING_SITE_VERIFICATION).
+      googleSiteVerification: "",
+      bingSiteVerification: "",
     },
   },
 });

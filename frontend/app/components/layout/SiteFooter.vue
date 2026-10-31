@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const REPO_URL = "https://github.com/untypequicode/celcat-scraping/";
+import { REPO_URL } from "~/composables/useSiteSeo";
 </script>
 
 <template>
@@ -46,6 +46,14 @@ const REPO_URL = "https://github.com/untypequicode/celcat-scraping/";
                         class="inline-block font-mono text-xs uppercase tracking-wide text-paper underline decoration-signal decoration-2 underline-offset-4 transition-opacity hover:opacity-80"
                     >
                         Code source sur GitHub &rarr;
+                    </a>
+                    <a
+                        :href="`${REPO_URL}/issues`"
+                        target="_blank"
+                        rel="noopener"
+                        class="mt-3 block font-mono text-xs uppercase tracking-wide text-paper/60 underline-offset-4 transition-opacity hover:underline hover:opacity-80"
+                    >
+                        Signaler un problème &rarr;
                     </a>
                     <p class="mt-4 font-mono text-xs text-paper/40">
                         Celcat &rarr; ICS<br />

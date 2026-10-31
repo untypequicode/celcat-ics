@@ -22,6 +22,11 @@
                 <h1
                     class="font-serif text-5xl leading-[0.95] tracking-tight sm:text-7xl lg:col-span-9 lg:text-[6.5rem] lg:leading-[0.92]"
                 >
+                    <span
+                        class="mb-6 block font-mono text-[11px] uppercase not-italic leading-relaxed tracking-[0.25em] text-mist dark:text-smoke sm:text-xs"
+                        >Emploi du temps Celcat &rarr; Google Agenda, Apple
+                        Calendar, Outlook</span
+                    >
                     Ton emploi<br />
                     du temps,<br />
                     <span class="italic text-signal">enfin lisible.</span>

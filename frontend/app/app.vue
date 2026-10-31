@@ -100,6 +100,8 @@ useSiteSeo();
             </div>
         </main>
 
+        <LayoutSiteGuide />
+
         <LayoutSiteFooter />
     </div>
 </template>

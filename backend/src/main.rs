@@ -167,6 +167,9 @@ async fn main() -> anyhow::Result<()> {
         .route("/health", get(health_handler))
         .route("/calendar.ics", get(calendar_handler))
         .route("/resources", get(resources_handler))
+        // L'API (et les liens ICS, qui peuvent contenir un cookie) ne doit pas être indexée. Pas de
+        // `Disallow` dans un robots.txt : Google Agenda le respecte et refuserait les abonnements.
+        .layer(axum::middleware::map_response(noindex))
         .layer(cors)
         .with_state(state);
 
@@ -192,6 +195,11 @@ async fn shutdown_signal() {
     let term = std::future::pending::<()>();
     tokio::select! { _ = ctrl_c => {}, _ = term => {} }
     info!("Arrêt du serveur");
+}
+
+async fn noindex(mut res: Response) -> Response {
+    res.headers_mut().insert("x-robots-tag", HeaderValue::from_static("noindex, nofollow"));
+    res
 }
 
 async fn root_handler() -> axum::Json<serde_json::Value> {

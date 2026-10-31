@@ -36,8 +36,9 @@ const open = ref(false);
                 <p
                     class="mt-3 text-xs leading-relaxed text-mist dark:text-smoke"
                 >
-                    À fournir uniquement si le serveur n'a pas déjà une session
-                    configurée. Récupération manuelle&nbsp;: ouvre ton Celcat
+                    Inutile pour la plupart des instances Celcat
+                    publiques. À fournir uniquement si ton Celcat exige une
+                    connexion. Récupération manuelle&nbsp;: ouvre ton Celcat
                     connecté dans le navigateur &rarr; outils développeur (F12)
                     &rarr; onglet Réseau &rarr; requête
                     <code

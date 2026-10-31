@@ -9,6 +9,9 @@ const {
     detected,
     start,
     end,
+    rolling,
+    pastDays,
+    futureDays,
     calendarName,
     cookie,
     errors,
@@ -42,7 +45,13 @@ useSiteSeo();
                         :detected="detected"
                     />
 
-                    <FormPeriodStep v-model:start="start" v-model:end="end" />
+                    <FormPeriodStep
+                        v-model:start="start"
+                        v-model:end="end"
+                        v-model:rolling="rolling"
+                        v-model:past-days="pastDays"
+                        v-model:future-days="futureDays"
+                    />
 
                     <FormAdvancedOptions
                         v-model:calendar-name="calendarName"

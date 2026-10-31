@@ -11,15 +11,22 @@ const RESOURCE_TYPE_LABELS: Record<ResourceType, string> = {
   room: "Salle",
 };
 
+function toLocalIso(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return toLocalIso(new Date());
 }
 
 function defaultEndIso(): string {
   const date = new Date();
   date.setDate(date.getDate() + 90);
-  return date.toISOString().slice(0, 10);
+  return toLocalIso(date);
 }
+
+const MAX_RANGE_DAYS = 400;
 
 /**
  * État + logique du formulaire de génération de lien calendrier.
@@ -65,6 +72,9 @@ export function useCalendarForm() {
   });
 
   // Période (toujours requise, quel que soit le mode)
+  const rolling = ref(true);
+  const pastDays = ref(14);
+  const futureDays = ref(120);
   const start = ref(todayIso());
   const end = ref(defaultEndIso());
 
@@ -90,12 +100,22 @@ export function useCalendarForm() {
         list.push("L'URL de l'instance Celcat est requise.");
     }
 
-    if (!start.value) list.push("La date de début est requise.");
-    if (!end.value) list.push("La date de fin est requise.");
-    if (start.value && end.value && end.value < start.value) {
-      list.push(
-        "La date de fin doit être postérieure ou égale à la date de début.",
-      );
+    if (rolling.value) {
+      const valid = (n: number) => Number.isInteger(n) && n >= 0 && n <= MAX_RANGE_DAYS;
+      if (!valid(pastDays.value) || !valid(futureDays.value))
+        list.push(`Les jours passés et à venir doivent être compris entre 0 et ${MAX_RANGE_DAYS}.`);
+      else if (pastDays.value + futureDays.value > MAX_RANGE_DAYS)
+        list.push(`La période ne peut pas dépasser ${MAX_RANGE_DAYS} jours.`);
+    } else {
+      if (!start.value) list.push("La date de début est requise.");
+      if (!end.value) list.push("La date de fin est requise.");
+      if (start.value && end.value && end.value < start.value) {
+        list.push("La date de fin doit être postérieure ou égale à la date de début.");
+      } else if (start.value && end.value) {
+        const days = (Date.parse(end.value) - Date.parse(start.value)) / 86_400_000;
+        if (days > MAX_RANGE_DAYS)
+          list.push(`La période ne peut pas dépasser ${MAX_RANGE_DAYS} jours.`);
+      }
     }
 
     return list;
@@ -127,8 +147,13 @@ export function useCalendarForm() {
     const params = new URLSearchParams();
     params.set("resource_type", resourceType.value);
     params.set("resource_id", resourceId.value.trim());
-    params.set("start", start.value);
-    params.set("end", end.value);
+    if (rolling.value) {
+      params.set("past_days", String(pastDays.value));
+      params.set("future_days", String(futureDays.value));
+    } else {
+      params.set("start", start.value);
+      params.set("end", end.value);
+    }
     if (baseUrl.value.trim()) params.set("base_url", baseUrl.value.trim());
     if (calendarName.value.trim())
       params.set("calendar_name", calendarName.value.trim());
@@ -167,6 +192,9 @@ export function useCalendarForm() {
     detected,
     start,
     end,
+    rolling,
+    pastDays,
+    futureDays,
     calendarName,
     cookie,
     showAdvanced,

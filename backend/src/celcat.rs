@@ -1,26 +1,75 @@
-use crate::AppState;
-use anyhow::{anyhow, Result};
+use crate::{AppState, CachedBlock};
+use anyhow::Result;
 use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, TimeZone, Utc};
+use chrono_tz::Europe::Paris;
 use icalendar::{Calendar, Component, Event, EventLike};
+use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use regex::Regex;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
-use std::sync::OnceLock;
-use tracing::info;
-use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
-use chrono_tz::Europe::Paris;
+use std::fmt;
+use std::sync::{Arc, OnceLock};
+use std::time::Instant;
+use tokio::sync::Semaphore;
+use tracing::{info, warn};
+
+/// Taille (en jours) des blocs récupérés et mis en cache. Des blocs alignés sur un calendrier fixe
+/// permettent à des périodes différentes (ou glissantes) de partager les mêmes entrées de cache.
+const BLOCK_DAYS: i64 = 28;
+const MAX_PARALLEL_FETCHES: usize = 3;
+
+#[derive(Debug)]
+pub enum CelcatError {
+    /// Celcat refuse l'accès (session expirée, ressource protégée).
+    Auth(String),
+    /// Celcat est injoignable, lent ou répond n'importe quoi.
+    Upstream(String),
+}
+
+impl fmt::Display for CelcatError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CelcatError::Auth(m) | CelcatError::Upstream(m) => write!(f, "{}", m),
+        }
+    }
+}
+
+impl std::error::Error for CelcatError {}
+
+pub struct CalendarOutput {
+    pub ics: Vec<u8>,
+    pub logs: Vec<String>,
+    /// Au moins un bloc provient du cache périmé parce que Celcat n'a pas répondu.
+    pub stale: bool,
+    /// Aucun appel à Celcat n'a été nécessaire.
+    pub from_cache: bool,
+}
 
 fn resource_type_code(res_type: &str) -> &'static str {
     match res_type {
         "group" => "103",
-        "room" => "104",
-        "module" => "105",
+        "room" => "102",
+        "module" => "100",
         _ => "103",
     }
 }
 
+fn block_start_for(date: NaiveDate) -> NaiveDate {
+    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+    let idx = (date - epoch).num_days().div_euclid(BLOCK_DAYS);
+    epoch + Duration::days(idx * BLOCK_DAYS)
+}
+
+enum BlockSource {
+    Fresh,
+    Fetched,
+    Stale(String),
+}
+
+#[allow(clippy::too_many_arguments)]
 pub async fn generate_calendar(
-    state: &AppState,
+    state: &Arc<AppState>,
     base_url: &str,
     res_type: &str,
     res_id: &str,
@@ -29,53 +78,150 @@ pub async fn generate_calendar(
     cookie: &str,
     cal_name: &str,
     custom_colors: Option<HashMap<String, String>>,
-) -> Result<(Vec<u8>, Vec<String>)> {
-    let mut current = start;
-    let mut all_events = HashMap::new();
-    let mut fetch_logs = Vec::new();
-
-    let mut weeks = Vec::new();
+    no_cache: bool,
+) -> Result<CalendarOutput, CelcatError> {
+    let mut block_starts = Vec::new();
+    let mut current = block_start_for(start);
     while current <= end {
-        let week_end = std::cmp::min(current + Duration::days(6), end);
-        weeks.push((current, week_end));
-        current = week_end + Duration::days(1);
+        block_starts.push(current);
+        current += Duration::days(BLOCK_DAYS);
     }
 
-    let total_weeks = weeks.len();
-    for (i, (week_start, week_end)) in weeks.into_iter().enumerate() {
-        info!("[{}/{}] Récupération {} -> {}", i + 1, total_weeks, week_start, week_end);
+    let cookie_hash = if cookie.is_empty() { String::new() } else { hex::encode(Sha256::digest(cookie.as_bytes()))[..16].to_string() };
+    let semaphore = Arc::new(Semaphore::new(MAX_PARALLEL_FETCHES));
+    let mut tasks = tokio::task::JoinSet::new();
 
-        match fetch_week(state, base_url, res_type, res_id, week_start, week_end, cookie).await {
-            Ok(events) => {
-                if let Some(arr) = events.as_array() {
-                    for ev in arr {
-                        all_events.insert(event_key(ev), ev.clone());
+    for (i, block_start) in block_starts.iter().copied().enumerate() {
+        let state = state.clone();
+        let semaphore = semaphore.clone();
+        let (base_url, res_type, res_id, cookie, cookie_hash) =
+            (base_url.to_string(), res_type.to_string(), res_id.to_string(), cookie.to_string(), cookie_hash.clone());
+        tasks.spawn(async move {
+            let key = format!("{}|{}|{}|{}|{}", base_url, res_type, res_id, block_start, cookie_hash);
+            let r = get_block(&state, &semaphore, key, &base_url, &res_type, &res_id, block_start, &cookie, no_cache).await;
+            (i, block_start, r)
+        });
+    }
+
+    let mut results = Vec::new();
+    while let Some(joined) = tasks.join_next().await {
+        results.push(joined.map_err(|e| CelcatError::Upstream(format!("Tâche interrompue: {}", e)))?);
+    }
+    results.sort_by_key(|(i, _, _)| *i);
+
+    let mut all_events: HashMap<String, Value> = HashMap::new();
+    let mut logs = Vec::new();
+    let mut stale = false;
+    let mut from_cache = true;
+
+    for (_, block_start, result) in results {
+        match result {
+            Ok((block, source)) => {
+                match source {
+                    BlockSource::Fresh => {}
+                    BlockSource::Fetched => from_cache = false,
+                    BlockSource::Stale(reason) => {
+                        stale = true;
+                        from_cache = false;
+                        let age = block.fetched_at.elapsed().as_secs() / 60;
+                        logs.push(format!("Bloc {} servi depuis le cache périmé ({} min): {}", block_start, age, reason));
                     }
                 }
-            }
-            Err(e) => {
-                let msg = format!("ERREUR semaine {} -> {}: {}", week_start, week_end, e);
-                fetch_logs.push(msg);
-                if e.to_string().contains("401") || e.to_string().contains("403") {
-                    return Err(e); // Erreur d'auth, on arrête tout
+                for ev in block.events.iter() {
+                    all_events.insert(event_key(ev), ev.clone());
                 }
             }
-        }
-
-        if i + 1 < total_weeks && state.config.request_sleep_seconds > 0.0 {
-            tokio::time::sleep(tokio::time::Duration::from_secs_f32(state.config.request_sleep_seconds)).await;
+            // Pas de donnée du tout pour ce bloc : mieux vaut une erreur qu'un calendrier amputé,
+            // qui ferait disparaître des cours chez les clients qui s'abonnent au lien.
+            Err(e) => return Err(e),
         }
     }
 
-    info!("{} événement(s) unique(s) récupéré(s)", all_events.len());
+    // Les blocs débordent de la période demandée : on refiltre sur la date locale de début.
+    let mut events: Vec<&Value> = all_events
+        .values()
+        .filter(|ev| {
+            ev.get("start")
+                .and_then(|v| v.as_str())
+                .and_then(parse_local)
+                .map(|dt| dt.date() >= start && dt.date() <= end)
+                .unwrap_or(true)
+        })
+        .collect();
+    events.sort_by_key(|ev| (ev.get("start").and_then(|v| v.as_str()).unwrap_or("").to_string(), event_key(ev)));
 
-    let (cal, build_logs) = build_ics(all_events.values().collect(), cal_name, custom_colors);
-    fetch_logs.extend(build_logs);
+    info!("{} événement(s) pour {} {} ({} -> {})", events.len(), res_type, res_id, start, end);
 
-    Ok((cal.to_string().into_bytes(), fetch_logs))
+    let (cal, build_logs) = build_ics(events, cal_name, custom_colors);
+    logs.extend(build_logs);
+
+    Ok(CalendarOutput { ics: cal.to_string().into_bytes(), logs, stale, from_cache })
 }
 
-async fn fetch_week(
+/// Renvoie un bloc frais si possible, sinon le récupère chez Celcat, sinon retombe sur le cache périmé.
+#[allow(clippy::too_many_arguments)]
+async fn get_block(
+    state: &Arc<AppState>,
+    semaphore: &Semaphore,
+    key: String,
+    base_url: &str,
+    res_type: &str,
+    res_id: &str,
+    block_start: NaiveDate,
+    cookie: &str,
+    no_cache: bool,
+) -> Result<(CachedBlock, BlockSource), CelcatError> {
+    let ttl = std::time::Duration::from_secs(state.config.cache_ttl_seconds);
+    let is_fresh = |b: &CachedBlock| b.fetched_at.elapsed() < ttl;
+
+    if !no_cache {
+        if let Some(b) = state.blocks.get(&key).await {
+            if is_fresh(&b) {
+                return Ok((b, BlockSource::Fresh));
+            }
+        }
+    }
+
+    // Une seule requête vers Celcat par bloc, les autres attendent son résultat.
+    let lock = state.locks.get_with(key.clone(), async { Arc::new(tokio::sync::Mutex::new(())) }).await;
+    let waited_since = Instant::now();
+    let _guard = lock.lock().await;
+
+    let cached = state.blocks.get(&key).await;
+    if let Some(b) = &cached {
+        if b.fetched_at >= waited_since || (!no_cache && is_fresh(b)) {
+            return Ok((b.clone(), BlockSource::Fresh));
+        }
+    }
+
+    let _permit = semaphore.acquire().await.map_err(|e| CelcatError::Upstream(e.to_string()))?;
+    let block_end = block_start + Duration::days(BLOCK_DAYS - 1);
+    let mut outcome = fetch_range(state, base_url, res_type, res_id, block_start, block_end, cookie).await;
+    if matches!(outcome, Err(CelcatError::Upstream(_))) {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        outcome = fetch_range(state, base_url, res_type, res_id, block_start, block_end, cookie).await;
+    }
+    if state.config.request_sleep_seconds > 0.0 {
+        tokio::time::sleep(std::time::Duration::from_secs_f32(state.config.request_sleep_seconds)).await;
+    }
+
+    match outcome {
+        Ok(events) => {
+            let block = CachedBlock { events: Arc::new(events), fetched_at: Instant::now() };
+            state.blocks.insert(key, block.clone()).await;
+            Ok((block, BlockSource::Fetched))
+        }
+        Err(e) => match cached {
+            Some(old) => {
+                warn!("Celcat indisponible ({}), utilisation du cache périmé", e);
+                Ok((old, BlockSource::Stale(e.to_string())))
+            }
+            None => Err(e),
+        },
+    }
+}
+
+async fn fetch_range(
     state: &AppState,
     base_url: &str,
     res_type: &str,
@@ -83,7 +229,7 @@ async fn fetch_week(
     start: NaiveDate,
     end: NaiveDate,
     cookie: &str,
-) -> Result<Value> {
+) -> Result<Vec<Value>, CelcatError> {
     let url = format!("{}/Home/GetCalendarData", base_url);
     let end_exclusive = end + Duration::days(1);
 
@@ -100,32 +246,45 @@ async fn fetch_week(
     let encoded_id = utf8_percent_encode(res_id, NON_ALPHANUMERIC).to_string();
     let referer = format!("{}/cal?vt=agendaWeek&et={}&fid0={}", base_url, res_type, encoded_id);
 
-    let resp = state.http_client.post(&url)
-        .header("User-Agent", "Mozilla/5.0 (compatible; celcat-to-ics/1.0)")
+    let mut req = state.http_client.post(&url)
+        .header("User-Agent", "Mozilla/5.0 (compatible; celcat-to-ics/1.1)")
         .header("Accept", "application/json, text/javascript, */*; q=0.01")
         .header("X-Requested-With", "XMLHttpRequest")
-        .header("Cookie", cookie)
         .header("Origin", origin)
         .header("Referer", referer)
-        .form(&form_data)
-        .send()
-        .await?;
+        .form(&form_data);
+    if !cookie.is_empty() {
+        req = req.header("Cookie", cookie);
+    }
+
+    let resp = req.send().await.map_err(|e| {
+        if e.is_timeout() { CelcatError::Upstream("Celcat n'a pas répondu à temps".into()) }
+        else { CelcatError::Upstream(format!("Celcat injoignable: {}", e)) }
+    })?;
 
     let status = resp.status();
-    if status.is_client_error() || status.is_server_error() {
-        return Err(anyhow!("Accès refusé ou erreur serveur (Statut {})", status));
+    if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN || status.is_redirection() {
+        return Err(CelcatError::Auth(format!("Accès refusé par Celcat (statut {}). Cookie expiré ou ressource protégée ?", status)));
+    }
+    if !status.is_success() {
+        return Err(CelcatError::Upstream(format!("Erreur Celcat (statut {})", status)));
     }
 
-    let text = resp.text().await?;
+    let text = resp.text().await.map_err(|e| CelcatError::Upstream(format!("Lecture de la réponse impossible: {}", e)))?;
     if text.trim().is_empty() {
-        return Err(anyhow!("Réponse vide (Cookie expiré ?)"));
+        // Une réponse vide ne signifie pas toujours « aucun cours » : Celcat renvoie `[]` dans ce cas.
+        return Err(if cookie.is_empty() {
+            CelcatError::Upstream("Réponse vide de Celcat (identifiant inconnu ?)".into())
+        } else {
+            CelcatError::Auth("Réponse vide de Celcat (cookie expiré ?)".into())
+        });
     }
 
-    let json: Value = serde_json::from_str(&text)?;
-    if let Some(events) = json.get("events") {
-        Ok(events.clone())
-    } else {
-        Ok(json)
+    let json: Value = serde_json::from_str(&text).map_err(|_| CelcatError::Upstream("Réponse Celcat illisible (ce n'est pas du JSON)".into()))?;
+    let events = json.get("events").cloned().unwrap_or(json);
+    match events {
+        Value::Array(arr) => Ok(arr),
+        _ => Err(CelcatError::Upstream("Format de réponse Celcat inattendu".into())),
     }
 }
 
@@ -175,19 +334,17 @@ fn event_key(ev: &Value) -> String {
     hex::encode(hasher.finalize())[..16].to_string()
 }
 
-fn parse_dt(dt_str: &str) -> Option<DateTime<Utc>> {
-    let clean = dt_str.replace('Z', "");
-
-    if let Ok(naive_dt) = NaiveDateTime::parse_from_str(&clean, "%Y-%m-%dT%H:%M:%S") {
-        return Some(Paris.from_local_datetime(&naive_dt).unwrap().with_timezone(&Utc));
+fn parse_local(dt_str: &str) -> Option<NaiveDateTime> {
+    let clean = dt_str.trim().trim_end_matches('Z');
+    if let Ok(dt) = NaiveDateTime::parse_from_str(clean, "%Y-%m-%dT%H:%M:%S") {
+        return Some(dt);
     }
+    NaiveDate::parse_from_str(clean, "%Y-%m-%d").ok().and_then(|d| d.and_hms_opt(0, 0, 0))
+}
 
-    if let Ok(naive_date) = NaiveDate::parse_from_str(&clean, "%Y-%m-%d") {
-        let naive_dt = naive_date.and_hms_opt(0, 0, 0).unwrap();
-        return Some(Paris.from_local_datetime(&naive_dt).unwrap().with_timezone(&Utc));
-    }
-
-    None
+/// Celcat renvoie des heures locales (Europe/Paris) sans fuseau. `None` si l'heure n'existe pas (passage à l'heure d'été).
+fn local_to_utc(dt: NaiveDateTime) -> Option<DateTime<Utc>> {
+    Paris.from_local_datetime(&dt).earliest().map(|d| d.with_timezone(&Utc))
 }
 
 fn first_present<'a>(ev: &'a Value, keys: &[&str]) -> Option<&'a str> {
@@ -203,6 +360,9 @@ fn build_ics(events: Vec<&Value>, cal_name: &str, custom_colors: Option<HashMap<
     let mut cal = Calendar::new();
     cal.name(cal_name);
     cal.append_property(icalendar::Property::new("X-WR-TIMEZONE", "Europe/Paris"));
+    // Suggère aux clients de rafraîchir le calendrier toutes les heures.
+    cal.append_property(icalendar::Property::new("REFRESH-INTERVAL;VALUE=DURATION", "PT1H"));
+    cal.append_property(icalendar::Property::new("X-PUBLISHED-TTL", "PT1H"));
 
     let mut logs = Vec::new();
     let mut skipped = 0;
@@ -211,7 +371,7 @@ fn build_ics(events: Vec<&Value>, cal_name: &str, custom_colors: Option<HashMap<
         let start_raw = ev.get("start").and_then(|v| v.as_str()).unwrap_or("");
         let end_raw = ev.get("end").and_then(|v| v.as_str());
 
-        let start = match parse_dt(start_raw) {
+        let start_local = match parse_local(start_raw) {
             Some(dt) => dt,
             None => {
                 logs.push(format!("IGNORÉ start invalide: {}", start_raw));
@@ -225,7 +385,7 @@ fn build_ics(events: Vec<&Value>, cal_name: &str, custom_colors: Option<HashMap<
 
         let category = parsed.get("category").cloned().or_else(|| first_present(ev, &["eventCategory"]).map(|s| s.to_string())).unwrap_or_default();
         let mut title = parsed.get("title").cloned().unwrap_or_default();
-        if title.is_empty() { title = if category.is_empty() { "Cours".into() } else { category.clone() }; }
+        if title.is_empty() || title.chars().all(|c| c.is_ascii_digit()) { title = if category.is_empty() { "Cours".into() } else { category.clone() }; }
 
         let location = first_present(ev, &["sites", "rooms", "room"]).map(|s| s.to_string()).or_else(|| parsed.get("room").cloned()).unwrap_or_default();
 
@@ -246,10 +406,14 @@ fn build_ics(events: Vec<&Value>, cal_name: &str, custom_colors: Option<HashMap<
               .uid(&format!("{}@celcat-to-ics", event_key(ev)))
               .timestamp(Utc::now());
 
-        if let Some(end) = end_raw.and_then(parse_dt) {
-            cal_ev.starts(start).ends(end);
-        } else {
-            cal_ev.starts(start.naive_utc().date()).ends(start.naive_utc().date() + Duration::days(1));
+        let timed = end_raw.and_then(parse_local).and_then(|e| Some((local_to_utc(start_local)?, local_to_utc(e)?)));
+        match timed {
+            Some((s, e)) if e > s => { cal_ev.starts(s).ends(e); }
+            _ => {
+                // Événement sur la journée (vacances, jour férié...) : date locale, pas UTC.
+                let day = start_local.date();
+                cal_ev.starts(day).ends(day + Duration::days(1));
+            }
         }
 
         if !location.is_empty() { cal_ev.location(&location); }

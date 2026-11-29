@@ -199,6 +199,8 @@ async fn shutdown_signal() {
 
 async fn noindex(mut res: Response) -> Response {
     res.headers_mut().insert("x-robots-tag", HeaderValue::from_static("noindex, nofollow"));
+    // Le cookie peut figurer dans l'URL : ne jamais la transmettre en Referer.
+    res.headers_mut().insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
     res
 }
 
@@ -416,7 +418,7 @@ async fn calendar_handler(
             for line in out.logs.iter() {
                 warn!("{}", line);
             }
-            Ok(build_response(&out, &res_id, disposition, state.config.cache_ttl_seconds, &req_headers))
+            Ok(build_response(&out, &res_id, disposition, state.config.cache_ttl_seconds, &req_headers, !cookie.is_empty()))
         }
         Err(e) => {
             error!("Erreur génération Celcat: {}", e);
@@ -429,7 +431,7 @@ async fn calendar_handler(
     }
 }
 
-fn build_response(out: &celcat::CalendarOutput, res_id: &str, disposition: &'static str, max_age: u64, req_headers: &HeaderMap) -> Response {
+fn build_response(out: &celcat::CalendarOutput, res_id: &str, disposition: &'static str, max_age: u64, req_headers: &HeaderMap, private: bool) -> Response {
     use sha2::{Digest, Sha256};
 
     let safe: String = res_id
@@ -446,7 +448,9 @@ fn build_response(out: &celcat::CalendarOutput, res_id: &str, disposition: &'sta
         headers.insert(header::CONTENT_DISPOSITION, v);
     }
     // Un calendrier servi depuis le cache de secours ne doit pas être gardé par les proxys.
-    let cache_control = if out.stale { "no-cache".to_string() } else { format!("public, max-age={}", max_age) };
+    // Avec un cookie de session, la réponse contient des données privées : jamais de cache partagé.
+    let scope = if private { "private" } else { "public" };
+    let cache_control = if out.stale { "no-cache".to_string() } else { format!("{}, max-age={}", scope, max_age) };
     if let Ok(v) = HeaderValue::from_str(&cache_control) {
         headers.insert(header::CACHE_CONTROL, v);
     }

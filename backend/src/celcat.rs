@@ -346,7 +346,14 @@ async fn read_json(resp: Result<reqwest::Response, reqwest::Error>, cookie: &str
             CelcatError::Auth("Réponse vide de Celcat (cookie expiré ?)".into())
         });
     }
-    serde_json::from_str(&text).map_err(|_| CelcatError::Upstream("Réponse Celcat illisible (ce n'est pas du JSON)".into()))
+    serde_json::from_str(&text).map_err(|_| {
+        // Une page HTML (page de connexion SSO) au lieu du JSON signale une session expirée.
+        if !cookie.is_empty() && text.trim_start().starts_with('<') {
+            CelcatError::Auth("Celcat a renvoyé une page HTML (cookie expiré ?)".into())
+        } else {
+            CelcatError::Upstream("Réponse Celcat illisible (ce n'est pas du JSON)".into())
+        }
+    })
 }
 
 async fn fetch_range(
@@ -724,6 +731,23 @@ mod tests {
         let ev = json!({ "id": "1", "start": "2027-03-28T02:30:00", "end": "2027-03-28T03:30:00", "description": "" });
         let (cal, _) = build_ics(vec![&ev], "x", None, Utc::now(), None);
         assert!(cal.to_string().contains("DTSTART;VALUE=DATE:20270328"));
+    }
+
+    #[test]
+    fn dst_fold_and_gap_helpers() {
+        let d = |s| NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S").unwrap();
+        // Repli d'octobre (02:30 existe deux fois) : on prend la première occurrence (CEST, UTC+2).
+        assert_eq!(local_to_utc(d("2026-10-25T02:30:00")).unwrap().to_rfc3339(), "2026-10-25T00:30:00+00:00");
+        assert!(local_to_utc(d("2027-03-28T02:30:00")).is_none());
+    }
+
+    #[test]
+    fn date_only_uses_local_date() {
+        let ev = json!({ "id": "3", "start": "2026-10-26T00:00:00", "end": null, "description": "" });
+        let (cal, _) = build_ics(vec![&ev], "x", None, Utc::now(), None);
+        let s = cal.to_string();
+        assert!(s.contains("DTSTART;VALUE=DATE:20261026"));
+        assert!(s.contains("DTEND;VALUE=DATE:20261027"));
     }
 
     #[test]

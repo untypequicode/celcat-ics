@@ -302,6 +302,30 @@ async fn resources_handler(
     Ok(axum::Json(serde_json::json!({ "results": results.as_ref() })))
 }
 
+const MAX_RANGE_CAP_DAYS: i64 = 366;
+
+/// Retire les caractères de contrôle (dont CR/LF, qui permettraient d'injecter des propriétés ICS).
+fn sanitize_text(s: &str) -> String {
+    s.chars().filter(|c| !c.is_control()).collect::<String>().trim().to_string()
+}
+
+/// Couleur hexadécimale (`#?[0-9A-Fa-f]{3,8}`) ou nom alphabétique.
+fn valid_color(c: &str) -> bool {
+    let c = c.trim();
+    let hex = c.strip_prefix('#').unwrap_or(c);
+    let is_hex = (3..=8).contains(&hex.len()) && hex.chars().all(|ch| ch.is_ascii_hexdigit());
+    let is_name = !c.is_empty() && c.chars().all(|ch| ch.is_ascii_alphabetic());
+    is_hex || is_name
+}
+
+fn parse_disposition(d: &str) -> Result<&'static str, HttpError> {
+    match d.trim() {
+        "inline" => Ok("inline"),
+        "attachment" => Ok("attachment"),
+        _ => Err((StatusCode::BAD_REQUEST, "disposition invalide (inline ou attachment)".into())),
+    }
+}
+
 fn valid_date(d: NaiveDate) -> bool {
     (2000..=2100).contains(&chrono::Datelike::year(&d))
 }
@@ -346,16 +370,27 @@ async fn calendar_handler(
     if end < start {
         return Err((StatusCode::BAD_REQUEST, "end doit être postérieur ou égal à start".into()));
     }
+    let max_range = max_range.min(MAX_RANGE_CAP_DAYS);
     if (end - start).num_days() > max_range {
         return Err((StatusCode::BAD_REQUEST, format!("Période trop longue (maximum {} jours)", max_range)));
     }
 
     let base_url = resolve_base_url(&state, params.base_url)?;
-    let cal_name = params.calendar_name.filter(|n| !n.trim().is_empty()).unwrap_or(res_id.trim().to_string());
+    let cal_name = params
+        .calendar_name
+        .map(|n| sanitize_text(&n))
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| sanitize_text(&res_id));
+    let disposition = parse_disposition(&params.disposition)?;
 
     let custom_colors: Option<HashMap<String, String>> = match params.colors.as_deref().map(str::trim) {
         Some(c) if !c.is_empty() => {
-            Some(serde_json::from_str(c).map_err(|_| (StatusCode::BAD_REQUEST, "JSON colors invalide".into()))?)
+            let map: HashMap<String, String> =
+                serde_json::from_str(c).map_err(|_| (StatusCode::BAD_REQUEST, "JSON colors invalide".to_string()))?;
+            if map.values().any(|v| !valid_color(v)) {
+                return Err((StatusCode::BAD_REQUEST, "colors : couleur invalide (hex ou nom)".into()));
+            }
+            Some(map)
         }
         _ => None,
     };
@@ -381,7 +416,7 @@ async fn calendar_handler(
             for line in out.logs.iter() {
                 warn!("{}", line);
             }
-            Ok(build_response(&out, &res_id, &params.disposition, state.config.cache_ttl_seconds, &req_headers))
+            Ok(build_response(&out, &res_id, disposition, state.config.cache_ttl_seconds, &req_headers))
         }
         Err(e) => {
             error!("Erreur génération Celcat: {}", e);
@@ -394,10 +429,9 @@ async fn calendar_handler(
     }
 }
 
-fn build_response(out: &celcat::CalendarOutput, res_id: &str, disposition: &str, max_age: u64, req_headers: &HeaderMap) -> Response {
+fn build_response(out: &celcat::CalendarOutput, res_id: &str, disposition: &'static str, max_age: u64, req_headers: &HeaderMap) -> Response {
     use sha2::{Digest, Sha256};
 
-    let disposition = if disposition == "attachment" { "attachment" } else { "inline" };
     let safe: String = res_id
         .trim()
         .chars()
@@ -434,4 +468,27 @@ fn build_response(out: &celcat::CalendarOutput, res_id: &str, disposition: &str,
     }
 
     (headers, out.ics.clone()).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colors() {
+        for ok in ["#fff", "FFAA00", "#12345678", "red"] {
+            assert!(valid_color(ok), "{ok}");
+        }
+        for bad in ["", "#", "#12", "#123456789", "rgb(1,2,3)", "red\r\nX:1", "#ggg1"] {
+            assert!(!valid_color(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn text_and_disposition() {
+        assert_eq!(sanitize_text(" a\r\nB:c\t "), "aB:c");
+        assert!(parse_disposition("inline").is_ok());
+        assert!(parse_disposition("attachment").is_ok());
+        assert!(parse_disposition("x\"").is_err());
+    }
 }

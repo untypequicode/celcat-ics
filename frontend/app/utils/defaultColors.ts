@@ -1,5 +1,5 @@
 /**
- * Couleurs proposées par défaut pour les types de cours de Bordeaux.
+ * Couleurs proposées par défaut pour les types de cours (ceux de l'instance par défaut, Bordeaux).
  * Tirées du monde du site (bleu signal, ocre, sauge, brique, rouge sombre)
  * plutôt que des teintes génériques. Elles partent dans le paramètre
  * `colors` du lien : changer cette liste ne touche pas les abonnements

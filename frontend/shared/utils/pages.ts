@@ -5,7 +5,7 @@
 export const SITE_NAME = "Celcat → ICS";
 // Description du site (< 160 caractères), reprise dans le manifest.
 export const SITE_DESCRIPTION =
-  "Synchronise ton emploi du temps Celcat (Université de Bordeaux et autres) avec Google Agenda, Apple Calendar ou Outlook. Gratuit, sans compte, mis à jour automatiquement.";
+  "Ton emploi du temps Celcat, de ton université ou de ton école, dans Google Agenda, Apple Calendar ou Outlook. Gratuit, sans compte, mis à jour tout seul.";
 
 export interface SitePage {
   path: string;

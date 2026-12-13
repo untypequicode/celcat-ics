@@ -2,7 +2,6 @@
 const open = defineModel<boolean>("open", { required: true });
 const celcatUrl = defineModel<string>("celcatUrl", { required: true });
 const calendarName = defineModel<string>("calendarName", { required: true });
-const baseUrl = defineModel<string>("baseUrl", { required: true });
 const cookie = defineModel<string>("cookie", { required: true });
 const pastDays = defineModel<number>("pastDays", { required: true });
 const futureDays = defineModel<number>("futureDays", { required: true });
@@ -14,7 +13,6 @@ const props = defineProps<{
     placeholderName: string;
     detectedHost: string | null;
     pasteError: string;
-    baseUrlError: string;
     daysError: string;
     tokenState: "idle" | "loading" | "ready" | "error" | "unavailable";
     tokenError: string;
@@ -58,7 +56,7 @@ const pasteDescribe = computed(() => (props.pasteError ? "paste-err" : "paste-ms
         >
             <span>
                 <span class="t">Plus d'options</span>
-                <small>Lien Celcat, nom, couleurs, instance, cookie</small>
+                <small>Lien Celcat, période, nom, couleurs, cookie</small>
             </span>
             <UiIcon name="chevron-down" :size="20" />
         </button>
@@ -78,7 +76,7 @@ const pasteDescribe = computed(() => (props.pasteError ? "paste-err" : "paste-ms
                             type="url"
                             inputmode="url"
                             autocomplete="off"
-                            placeholder="https://celcat.u-bordeaux.fr/calendar/…"
+                            placeholder="https://celcat.ton-universite.fr/calendar/cal?…"
                             :aria-invalid="pasteError ? 'true' : 'false'"
                             :aria-describedby="pasteDescribe"
                         />
@@ -144,27 +142,6 @@ const pasteDescribe = computed(() => (props.pasteError ? "paste-err" : "paste-ms
                     </section>
 
                     <FormColorOptions v-model:enabled="enabled" v-model:colors="colors" />
-
-                    <section>
-                        <label class="lbl-s" for="inst">Instance Celcat</label>
-                        <input
-                            id="inst"
-                            v-model="baseUrl"
-                            class="in"
-                            type="url"
-                            inputmode="url"
-                            autocomplete="off"
-                            :aria-invalid="baseUrlError ? 'true' : 'false'"
-                            :aria-describedby="baseUrlError ? 'inst-err' : 'inst-h'"
-                        />
-                        <p v-if="baseUrlError" id="inst-err" class="err">
-                            <UiIcon name="alert" :size="16" />
-                            <span>{{ baseUrlError }}</span>
-                        </p>
-                        <p v-else id="inst-h" class="hint">
-                            Change-la seulement si ton université n'est pas Bordeaux.
-                        </p>
-                    </section>
 
                     <section>
                         <label class="lbl-s" for="cookie">Cookie de session (rare)</label>

@@ -1832,3 +1832,37 @@ textarea.in {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Choix de l'instance Celcat (au-dessus de la recherche) ---------- */
+.inst {
+  margin: 20px 0 4px;
+}
+.inst-line {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  font: 400 0.8125rem/1.4 theme("fontFamily.mono");
+  color: var(--muted);
+}
+.inst-line strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+.inst-line .textbtn {
+  font: 400 0.8125rem theme("fontFamily.mono");
+}
+.inst-form {
+  display: grid;
+  gap: 8px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+.inst-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}

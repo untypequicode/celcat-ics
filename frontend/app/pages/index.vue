@@ -22,7 +22,6 @@ const {
     tokenState,
     tokenError,
     pasteError,
-    baseUrlError,
     daysError,
     datesError,
     generatedUrl,
@@ -175,6 +174,9 @@ const bounds = computed<{ from: Ymd; to: Ymd }>(() => {
     return { from: start.value || today, to: end.value || today };
 });
 
+// Les exemples de recherche n'existent que sur l'instance par défaut.
+const isDefaultInstance = computed(() => normalizeBaseUrl(baseUrl.value) === DEFAULT_BASE_URL);
+
 const detectedHost = computed(() => {
     if (!detected.value) return null;
     try {
@@ -212,6 +214,12 @@ const detectedHost = computed(() => {
                     </div>
                 </div>
 
+                <div class="hx" :inert="cardOpen ? true : undefined">
+                    <div class="hi">
+                        <FormInstancePicker v-model:base-url="baseUrl" />
+                    </div>
+                </div>
+
                 <FormResourceSearch
                     ref="searchRef"
                     v-model:resource-type="resourceType"
@@ -224,7 +232,7 @@ const detectedHost = computed(() => {
 
                 <div class="hx" :inert="cardOpen ? true : undefined">
                     <div class="hi">
-                        <ul class="chips" aria-label="Exemples de recherche">
+                        <ul v-if="isDefaultInstance" class="chips" aria-label="Exemples de recherche">
                             <li class="lbl-l" aria-hidden="true">Par exemple</li>
                             <li v-for="ex in EXAMPLES" :key="ex.label">
                                 <button
@@ -295,7 +303,6 @@ const detectedHost = computed(() => {
                     v-model:open="moreOpen"
                     v-model:celcat-url="celcatUrl"
                     v-model:calendar-name="calendarName"
-                    v-model:base-url="baseUrl"
                     v-model:cookie="cookie"
                     v-model:past-days="pastDays"
                     v-model:future-days="futureDays"
@@ -305,7 +312,6 @@ const detectedHost = computed(() => {
                     :placeholder-name="`Par défaut : ${picked?.label ?? 'le nom de ta recherche'}`"
                     :detected-host="detectedHost"
                     :paste-error="pasteError"
-                    :base-url-error="baseUrlError"
                     :days-error="daysError"
                     :token-state="tokenState"
                     :token-error="tokenError"

@@ -50,7 +50,7 @@ Des guides pas à pas existent pour [Google Agenda](https://celcat.ethanfacca.fr
 ## Universités compatibles
 
 L'outil fonctionne avec **toute instance Celcat Calendar publique** : colle l'adresse de l'emploi du temps de ton
-établissement dans « Plus d'options ». Il est développé et testé sur celle de l'**Université de Bordeaux**, qui est
+établissement via « Changer d'établissement », juste au-dessus de la recherche. Il est développé et testé sur celle de l'**Université de Bordeaux**, qui est
 l'instance par défaut. Si ton université marche (ou pas), ouvre une [issue](https://github.com/untypequicode/celcat-scraping/issues) :
 ça aide les autres.
 

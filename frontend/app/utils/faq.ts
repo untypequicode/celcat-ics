@@ -24,9 +24,9 @@ export const FAQ: { question: string; answer: string }[] = [
       "Le service garde une copie de secours de ton emploi du temps pendant 30 jours. Si Celcat ne répond plus, c'est cette copie qui est servie : ton calendrier ne se vide pas.",
   },
   {
-    question: "Est-ce compatible avec d'autres universités que Bordeaux ?",
+    question: "Est-ce que ça marche avec mon université ou mon école ?",
     answer:
-      "Oui, avec toute instance Celcat Calendar publique. Ouvre « Plus d'options » et colle un lien de ton Celcat : l'adresse de l'instance est détectée automatiquement.",
+      "Oui, si ton établissement utilise Celcat Calendar avec un emploi du temps consultable sans connexion. Au-dessus de la recherche, appuie sur « Changer d'établissement » et colle l'adresse de ton Celcat (un lien complet vers ton emploi du temps marche aussi). L'instance de l'Université de Bordeaux est celle par défaut, et la plus testée.",
   },
   {
     question: "Faut-il un compte ou un mot de passe ?",

@@ -5,7 +5,6 @@ export type SourceMode = "url" | "manual";
 
 export type TokenState = "idle" | "loading" | "ready" | "error" | "unavailable";
 
-const DEFAULT_BASE_URL = "https://celcat.u-bordeaux.fr/calendar";
 
 const RESOURCE_TYPE_LABELS: Record<ResourceType, string> = {
   group: "Groupe",

@@ -1,7 +1,7 @@
 import { SITE_NAME, SITE_DESCRIPTION } from '#shared/utils/pages'
 
 export { SITE_NAME }
-export const REPO_URL = 'https://github.com/untypequicode/celcat-scraping'
+export const REPO_URL = 'https://github.com/untypequicode/celcat-ics'
 
 const OG_ALT = 'Celcat → ICS : ton emploi du temps Celcat dans ton agenda'
 const PUBLISHER_ID = 'https://github.com/untypequicode#person'
@@ -129,7 +129,7 @@ export function useSiteSeo(options: SiteSeoOptions) {
         },
         {
           '@type': 'SoftwareSourceCode',
-          name: 'celcat-scraping',
+          name: 'celcat-ics',
           codeRepository: REPO_URL,
           programmingLanguage: ['Rust', 'TypeScript', 'Vue'],
           author: { '@id': PUBLISHER_ID },

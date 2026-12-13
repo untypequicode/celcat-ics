@@ -4,7 +4,7 @@
 
 👉 **[celcat.ethanfacca.fr](https://celcat.ethanfacca.fr)**
 
-[![Images](https://github.com/untypequicode/celcat-scraping/actions/workflows/images.yml/badge.svg)](https://github.com/untypequicode/celcat-scraping/actions/workflows/images.yml)
+[![Images](https://github.com/untypequicode/celcat-ics/actions/workflows/images.yml/badge.svg)](https://github.com/untypequicode/celcat-ics/actions/workflows/images.yml)
 [![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
 
 ![Recherche d'un groupe, lien d'abonnement et aperçu de la semaine](docs/captures/resultat.png)
@@ -51,7 +51,7 @@ Des guides pas à pas existent pour [Google Agenda](https://celcat.ethanfacca.fr
 
 L'outil fonctionne avec **toute instance Celcat Calendar publique** : colle l'adresse de l'emploi du temps de ton
 établissement via « Changer d'établissement », juste au-dessus de la recherche. Il est développé et testé sur celle de l'**Université de Bordeaux**, qui est
-l'instance par défaut. Si ton université marche (ou pas), ouvre une [issue](https://github.com/untypequicode/celcat-scraping/issues) :
+l'instance par défaut. Si ton université marche (ou pas), ouvre une [issue](https://github.com/untypequicode/celcat-ics/issues) :
 ça aide les autres.
 
 ## Architecture
@@ -82,15 +82,15 @@ Points notables :
 
 Le workflow [`Images`](.github/workflows/images.yml) lance les tests puis publie deux images à chaque push sur `main` :
 
-- `ghcr.io/untypequicode/celcat-scraping-backend`
-- `ghcr.io/untypequicode/celcat-scraping-frontend`
+- `ghcr.io/untypequicode/celcat-ics-backend`
+- `ghcr.io/untypequicode/celcat-ics-frontend`
 
 Étiquettes : `latest` et `sha-<commit>` (pour figer une version). Exemple minimal :
 
 ```yaml
 services:
   backend:
-    image: ghcr.io/untypequicode/celcat-scraping-backend:latest
+    image: ghcr.io/untypequicode/celcat-ics-backend:latest
     environment:
       CELCAT_BASE_URL: https://celcat.example.edu/calendar
       CORS_ORIGINS: https://celcat.example.com
@@ -98,7 +98,7 @@ services:
     volumes:
       - cache:/app/cache
   frontend:
-    image: ghcr.io/untypequicode/celcat-scraping-frontend:latest
+    image: ghcr.io/untypequicode/celcat-ics-frontend:latest
     environment:
       NUXT_PUBLIC_API_BASE_URL: https://api.celcat.example.com
       NUXT_PUBLIC_SITE_URL: https://celcat.example.com

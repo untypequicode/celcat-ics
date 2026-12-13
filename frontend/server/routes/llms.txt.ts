@@ -18,6 +18,6 @@ ${pages}
 
 ## Liens
 
-- [Code source](https://github.com/untypequicode/celcat-scraping)
+- [Code source](https://github.com/untypequicode/celcat-ics)
 `;
 });

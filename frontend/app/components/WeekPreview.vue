@@ -134,10 +134,26 @@ const weekDays = computed(() => {
 const todayIndex = computed(() => weekDays.value.indexOf(today.value));
 
 interface Placed {
-    ev: IcsEvent;
+    /** Un cours, ou un regroupement « +N cours » quand `more` est rempli. */
+    ev: IcsEvent | null;
+    more: IcsEvent[];
+    startMin: number;
+    endMin: number;
     col: number;
     cols: number;
     i: number;
+    key: string;
+}
+
+/**
+ * Au-delà de deux cours en parallèle, les colonnes deviennent trop étroites pour être lues
+ * (sous-groupes de TD, options…). On garde la première colonne et on regroupe le reste,
+ * par plage horaire continue, dans un bloc « +N cours » qui ouvre la liste.
+ */
+const MAX_COLS = 2;
+
+function single(ev: IcsEvent, col: number, cols: number): Placed {
+    return { ev, more: [], startMin: ev.startMin, endMin: ev.endMin, col, cols, i: 0, key: ev.uid + ev.startMs };
 }
 
 /** Répartit en colonnes les cours qui se chevauchent. */
@@ -149,7 +165,36 @@ function layoutDay(list: IcsEvent[]): Placed[] {
     let clusterEnd = -1;
     const flush = () => {
         const cols = colEnds.length || 1;
-        for (const c of cluster) out.push({ ev: c.ev, col: c.col, cols, i: 0 });
+        if (cols <= MAX_COLS) {
+            for (const c of cluster) out.push(single(c.ev, c.col, cols));
+        } else {
+            for (const c of cluster) if (c.col === 0) out.push(single(c.ev, 0, MAX_COLS));
+            const hidden = cluster.filter((c) => c.col > 0).map((c) => c.ev);
+            let seg: IcsEvent[] = [];
+            let segStart = 0;
+            let segEnd = -1;
+            const push = () => {
+                if (!seg.length) return;
+                // Un seul cours caché : il tient dans la colonne, inutile de le regrouper.
+                if (seg.length === 1) {
+                    out.push(single(seg[0]!, MAX_COLS - 1, MAX_COLS));
+                    seg = [];
+                    return;
+                }
+                out.push({ ev: null, more: seg, startMin: segStart, endMin: segEnd, col: MAX_COLS - 1, cols: MAX_COLS, i: 0, key: `more-${seg[0]!.uid}${segStart}` });
+                seg = [];
+            };
+            for (const ev of hidden) {
+                if (seg.length && ev.startMin >= segEnd) push();
+                if (!seg.length) {
+                    segStart = ev.startMin;
+                    segEnd = ev.endMin;
+                }
+                seg.push(ev);
+                segEnd = Math.max(segEnd, ev.endMin);
+            }
+            push();
+        }
         cluster = [];
         colEnds = [];
         clusterEnd = -1;
@@ -185,9 +230,9 @@ const week = computed(() => {
 
 function evStyle(p: Placed) {
     const { gs } = week.value;
-    const top = (p.ev.startMin - gs * 60) / 60;
-    const h = Math.max((p.ev.endMin - p.ev.startMin) / 60, 0.45);
-    const bg = colorForType(p.ev.type, props.colors);
+    const top = (p.startMin - gs * 60) / 60;
+    const h = Math.max((p.endMin - p.startMin) / 60, 0.45);
+    const bg = p.ev ? colorForType(p.ev.type, props.colors) : null;
     const style: Record<string, string> = {
         top: `calc(var(--hh) * ${top})`,
         height: `calc(var(--hh) * ${h} - 2px)`,
@@ -205,6 +250,25 @@ function colorVars(type: string | null): Record<string, string> {
     const bg = colorForType(type, props.colors);
     return bg ? { "--bg": bg, "--fg": readableOn(bg) } : {};
 }
+// ---- Liste ouverte depuis un bloc « +N cours » ----
+const openMore = ref<{ day: Ymd; key: string } | null>(null);
+let moreTrigger: HTMLElement | null = null;
+function toggleMore(day: Ymd, p: Placed, e: Event) {
+    if (openMore.value?.key === p.key) return closeMore();
+    moreTrigger = e.currentTarget as HTMLElement;
+    openMore.value = { day, key: p.key };
+    nextTick(() => document.getElementById("more-pop")?.focus());
+}
+function closeMore() {
+    openMore.value = null;
+    nextTick(() => moreTrigger?.focus());
+}
+function morePanel(c: { day: Ymd; placed: Placed[] }) {
+    if (openMore.value?.day !== c.day) return null;
+    return c.placed.find((p) => p.key === openMore.value!.key) ?? null;
+}
+watch(weekDays, () => (openMore.value = null));
+
 function evLabel(ev: IcsEvent): string {
     return `${ev.type ? `${ev.type} · ` : ""}${hhmm(ev.startMin)}–${hhmm(ev.endMin)}`;
 }
@@ -475,17 +539,60 @@ const hourLabels = computed(() =>
                             </div>
                         </div>
                         <ol class="db" :aria-label="dayLong(c.day)">
+                            <template v-for="p in c.placed" :key="p.key">
+                                <li
+                                    v-if="p.ev"
+                                    class="ev"
+                                    :class="{ 'neutral-ev': !colorForType(p.ev.type, colors), tight: p.cols >= 3 }"
+                                    :style="evStyle(p)"
+                                    :title="evTitle(p.ev)"
+                                >
+                                    <span class="t mono">{{ evLabel(p.ev) }}</span>
+                                    <strong>{{ p.ev.summary }}</strong>
+                                    <span v-if="p.ev.location" class="r">{{ p.ev.location }}</span>
+                                </li>
+                                <li v-else class="ev ev-more" :style="evStyle(p)">
+                                    <button
+                                        type="button"
+                                        class="more-b"
+                                        aria-haspopup="dialog"
+                                        :aria-expanded="openMore?.key === p.key ? 'true' : 'false'"
+                                        @click="toggleMore(c.day, p, $event)"
+                                    >
+                                        <b>+{{ p.more.length }}</b>
+                                        <span>cours</span>
+                                    </button>
+                                </li>
+                            </template>
                             <li
-                                v-for="p in c.placed"
-                                :key="p.ev.uid + p.ev.startMs"
-                                class="ev"
-                                :class="{ 'neutral-ev': !colorForType(p.ev.type, colors), tight: p.cols >= 3 }"
-                                :style="evStyle(p)"
-                                :title="evTitle(p.ev)"
+                                v-if="morePanel(c)"
+                                id="more-pop"
+                                class="more-pop"
+                                :class="{ end: week.cols.indexOf(c) >= 3 }"
+                                role="dialog"
+                                tabindex="-1"
+                                :aria-label="`Autres cours du ${dayLong(c.day)}`"
+                                :style="{ top: `calc(var(--hh) * ${(morePanel(c)!.startMin - week.gs * 60) / 60})` }"
+                                @keydown.esc.stop="closeMore"
                             >
-                                <span class="t mono">{{ evLabel(p.ev) }}</span>
-                                <strong>{{ p.ev.summary }}</strong>
-                                <span v-if="p.ev.location" class="r">{{ p.ev.location }}</span>
+                                <div class="more-h">
+                                    <span class="lbl-s">{{ morePanel(c)!.more.length }} autres cours en même temps</span>
+                                    <button type="button" class="more-x" aria-label="Fermer la liste" @click="closeMore">
+                                        <UiIcon name="close" :size="18" />
+                                    </button>
+                                </div>
+                                <ul>
+                                    <li
+                                        v-for="m in morePanel(c)!.more"
+                                        :key="m.uid + m.startMs"
+                                        :style="colorVars(m.type)"
+                                        :class="{ 'neutral-ev': !colorForType(m.type, colors) }"
+                                    >
+                                        <span class="t mono">{{ evLabel(m) }}</span>
+                                        <strong>{{ m.summary }}</strong>
+                                        <span v-if="m.location" class="r">{{ m.location }}</span>
+                                    </li>
+                                </ul>
                             </li>
                         </ol>
                     </div>

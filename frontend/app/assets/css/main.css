@@ -1866,3 +1866,108 @@ textarea.in {
   align-items: center;
   gap: 8px 20px;
 }
+
+/* ---------- Aperçu : cours regroupés « +N cours » ---------- */
+.ev.ev-more {
+  padding: 0;
+  background: var(--paper);
+  border: 1px dashed var(--ink);
+}
+.more-b {
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 4px 7px;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  font: 400 0.75rem/1.2 theme("fontFamily.mono");
+  text-align: left;
+}
+.more-b b {
+  font: 500 1.125rem/1 theme("fontFamily.serif");
+}
+.more-b:hover,
+.more-b[aria-expanded="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.more-pop {
+  position: absolute;
+  z-index: 5;
+  left: 3px;
+  width: max(100% - 6px, 248px);
+  max-height: min(60vh, 420px);
+  overflow: auto;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  outline: none;
+}
+.more-pop.end {
+  left: auto;
+  right: 3px;
+}
+.more-pop:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.more-h {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 0 0 10px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.more-h .lbl-s {
+  margin: 0;
+}
+.more-x {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  color: var(--muted);
+}
+.more-x:hover {
+  color: var(--ink);
+  background: var(--tint);
+}
+.more-pop ul {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.more-pop ul li {
+  padding: 5px 8px;
+  background: var(--bg, var(--neutral-ev));
+  color: var(--fg, var(--ink));
+  border: 1px solid rgb(0 0 0 / 0.3);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+.more-pop ul li .t {
+  display: block;
+  font: 700 0.6875rem/1.2 theme("fontFamily.mono");
+  margin-bottom: 2px;
+}
+.more-pop ul li strong {
+  display: block;
+}
+.more-pop ul li .r {
+  display: block;
+  font-size: 0.75rem;
+}

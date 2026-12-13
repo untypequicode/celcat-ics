@@ -31,38 +31,17 @@ Mets ton emploi du temps **Celcat** (Université de Bordeaux et toute autre inst
   - Variables facultatives (voir `backend/.env.example`) : `BIND_ADDR`, `MAX_PARALLEL_FETCHES`,
     `MAX_CONCURRENT_REQUESTS`, `TOKEN_SECRET`, `RESOURCES_RATE_PER_MINUTE`, `MEM_CACHE_MB`, `DISK_CACHE_MAX_FILES`.
 
-## Déploiement
+## Images
 
-```sh
-cp .env.example .env                  # domaines (+ codes de vérification Search Console)
-cp backend/.env.example backend/.env  # options du backend, toutes facultatives
-docker compose up -d --build
-```
+Le workflow GitHub `Images` (`.github/workflows/images.yml`) lance les tests puis publie, à chaque push sur
+`main`, deux images sur GHCR :
 
-Le compose est prévu pour Traefik. Le cache disque du backend est stocké dans le volume `celcat-cache`.
+- `ghcr.io/untypequicode/celcat-scraping-backend`
+- `ghcr.io/untypequicode/celcat-scraping-frontend`
 
-### Mettre à jour
-
-Sur le VPS, depuis le dossier du dépôt :
-
-```sh
-./scripts/update.sh
-```
-
-Le script récupère `main` (`git pull --ff-only`), crée `TOKEN_SECRET` dans `backend/.env` s'il manque,
-reconstruit les images, redémarre les conteneurs, vérifie que `https://$BACKEND_DOMAIN/health` répond 200
-et supprime les anciennes images. Rien n'est planifié : il ne tourne que quand tu le lances.
-
-Ne change pas `TOKEN_SECRET` une fois créé : les liens qui contiennent un jeton en dépendent.
-
-### En-tête Referrer-Policy et Traefik
-
-Le backend envoie `Referrer-Policy: no-referrer`, mais un middleware d'en-têtes posé sur le point d'entrée
-de Traefik (configuration dynamique partagée avec les autres applications) le remplace par
-`strict-origin-when-cross-origin`. Un middleware de routeur ne peut pas l'emporter : celui du point
-d'entrée s'applique en dernier. Pour garder la valeur du backend sans toucher aux autres applications,
-retire `referrerPolicy` de ce middleware global et ajoute-le aux routeurs qui en ont besoin, ou attache le
-middleware global routeur par routeur au lieu du point d'entrée.
+Chacune est étiquetée `latest` et `sha-<commit>`. La configuration du backend se fait par variables
+d’environnement (voir `backend/.env.example`) ; le frontend lit `NUXT_PUBLIC_API_BASE_URL` et
+`NUXT_PUBLIC_SITE_URL` au démarrage.
 
 ## Développement
 

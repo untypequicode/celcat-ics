@@ -19,6 +19,8 @@ RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/
 COPY --from=builder /app/target/release/celcat-to-ics /app/celcat-to-ics
 
 # L'utilisateur non-root pour la sécurité
+ENV CACHE_DIR=/app/cache
+
 RUN useradd -m appuser && mkdir -p /app/cache && chown appuser /app/cache
 USER appuser
 

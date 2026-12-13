@@ -19,6 +19,13 @@ Mets ton emploi du temps **Celcat** (Université de Bordeaux et toute autre inst
   - Cache par blocs de 4 semaines : les données sont relues sur Celcat après 5 minutes, et une
     copie de secours (30 jours, sur disque) est servie si Celcat est en panne pour que les
     calendriers ne se vident pas.
+  - Les données périmées sont servies immédiatement et rafraîchies en arrière-plan (`X-Cache: STALE`
+    uniquement si Celcat est en échec). Le paramètre `no_cache` est ignoré.
+  - Protections : `base_url` limité aux hôtes publics (adresses vérifiées aussi à la résolution DNS, ports 80/443),
+    le `CELCAT_COOKIE` n'est envoyé qu'à `CELCAT_BASE_URL`, réponses Celcat limitées à 8 Mo, délais de 45 s
+    (`/calendar.ics`) et 15 s (`/resources`), limite de `/resources` par IP.
+  - Variables facultatives (voir `backend/.env.example`) : `BIND_ADDR`, `MAX_PARALLEL_FETCHES`,
+    `MAX_CONCURRENT_REQUESTS`, `RESOURCES_RATE_PER_MINUTE`, `MEM_CACHE_MB`, `DISK_CACHE_MAX_FILES`.
 
 ## Déploiement
 

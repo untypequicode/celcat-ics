@@ -95,6 +95,11 @@
         ],
         "createdAt": "2026-12-13T12:42:51.232Z",
         "reason": "Claude: #F6F4EF is the site's existing brand paper colour (tailwind.config.js)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "theme(\"fontfamily.mono\")",
+        "createdAt": "2026-12-13T15:31:58.648Z"
       }
     ]
   }

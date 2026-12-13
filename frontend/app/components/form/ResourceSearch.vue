@@ -22,9 +22,9 @@ const emit = defineEmits<{
 }>();
 
 const TYPES: { value: ResourceType; label: string; field: string; placeholder: string }[] = [
-    { value: "group", label: "Groupe", field: "Ton groupe", placeholder: "ex. OSIA" },
-    { value: "room", label: "Salle", field: "Ta salle", placeholder: "ex. A22" },
-    { value: "module", label: "Matière", field: "Ta matière", placeholder: "ex. Algorithmique" },
+    { value: "group", label: "Groupe", field: "Ton groupe", placeholder: "Nom ou code du groupe" },
+    { value: "room", label: "Salle", field: "Ta salle", placeholder: "Nom ou numéro de la salle" },
+    { value: "module", label: "Matière", field: "Ta matière", placeholder: "Nom ou code de la matière" },
 ];
 const current = computed(() => TYPES.find((t) => t.value === resourceType.value)!);
 
@@ -44,7 +44,7 @@ const liveMessage = ref("");
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let controller: AbortController | undefined;
-// Valeur posée par le code (choix, exemple) : la prochaine observation de `query` ne relance pas de recherche.
+// Valeur posée par le code (choix, puce) : la prochaine observation de `query` ne relance pas de recherche.
 let skipValue: string | null = null;
 let skipTypeWatch = false;
 
@@ -213,20 +213,22 @@ function clearAll() {
     input.value?.focus();
 }
 
-/** Lance une vraie recherche (exemples cliquables) sans attendre la saisie. */
-async function runExample(type: ResourceType, q: string) {
+/** Choisit directement une ressource connue (récente ou suggérée), comme dans la liste de résultats. */
+async function choosePreset(type: ResourceType, item: { id: string; label: string; sub: string | null }) {
     clearTimeout(timer);
-    if (props.picked) emit("clear");
+    controller?.abort();
+    loading.value = false;
     if (resourceType.value !== type) {
         skipTypeWatch = true;
         resourceType.value = type;
         await nextTick();
         skipTypeWatch = false;
     }
-    skipValue = q;
-    query.value = q;
-    input.value?.focus({ preventScroll: true });
-    void search(q);
+    skipValue = item.label;
+    query.value = item.label;
+    open.value = false;
+    results.value = [];
+    emit("select", { id: item.id, label: item.label, sub: item.sub });
 }
 
 function onType() {
@@ -241,7 +243,7 @@ function reset() {
     clearAll();
 }
 
-defineExpose({ runExample, focusInput, reset, query });
+defineExpose({ choosePreset, focusInput, reset, query });
 
 /** Découpe un libellé pour mettre en gras la partie qui correspond à la saisie. */
 function parts(label: string): { text: string; hit: boolean }[] {
@@ -351,7 +353,7 @@ onBeforeUnmount(() => {
         </ul>
 
         <p v-if="showEmpty" class="empty">
-            Aucun résultat pour « {{ trimmed }} ». Essaie un code de groupe (ex. OSIA301A) ou
+            Aucun résultat pour « {{ trimmed }} ». Essaie une partie du code ou du nom, ou
             <button type="button" class="textbtn" @click="emit('open-paste')">
                 colle un lien Celcat</button
             >.

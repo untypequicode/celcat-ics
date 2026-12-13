@@ -67,6 +67,7 @@ impl Env {
         };
         let app = Router::new()
             .route("/calendar/Home/GetCalendarData", route_post(mock_handler))
+            .route("/calendar/Home/ReadResourceListItems", get(mock_handler))
             .with_state(mock.clone());
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}/calendar", listener.local_addr().unwrap());
@@ -389,4 +390,38 @@ async fn token_endpoint_is_rate_limited() {
             .status();
     }
     assert_eq!(last, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn sample_returns_random_items_from_celcat() {
+    let body = r#"{"total":120,"results":[{"id":"G1 ","dept":" Info "},{"id":"  "},{"id":"G2"},{"id":"G3"},{"id":"G4"}]}"#;
+    let env = Env::new(reply(200, vec![], body), false).await;
+    let res = env
+        .get("/resources/sample?resource_type=group&count=2")
+        .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let json: Value = res.json().await.unwrap();
+    let items = json["results"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    for it in items {
+        let id = it["id"].as_str().unwrap();
+        assert!(["G1 ", "G2", "G3", "G4"].contains(&id), "{id}");
+        assert_eq!(it["label"].as_str().unwrap(), id.trim());
+    }
+    // Deuxième appel : servi par le cache, count borné à 6 (ici 4 candidats valides).
+    let hits = env.mock.hits.load(Ordering::SeqCst);
+    let res = env
+        .get("/resources/sample?resource_type=group&count=99")
+        .await;
+    let json: Value = res.json().await.unwrap();
+    assert_eq!(json["results"].as_array().unwrap().len(), 4);
+    assert_eq!(env.mock.hits.load(Ordering::SeqCst), hits);
+}
+
+#[tokio::test]
+async fn sample_rejects_invalid_resource_type() {
+    let env = Env::new(reply(200, vec![], "{}"), false).await;
+    let res = env.get("/resources/sample?resource_type=nope").await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(env.mock.hits.load(Ordering::SeqCst), 0);
 }

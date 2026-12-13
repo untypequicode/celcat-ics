@@ -274,8 +274,8 @@ Des rectangles d'encre qui s'inversent au survol, avec un léger enfoncement de 
 - **Hover / Focus:** survol = inversion encre/papier en 150ms ; le bouton principal passe aussi à l'encre. Focus = contour de 3px bleu, décalé de 2px. Désactivé = 50 % d'opacité.
 
 ### Chips
-- **Style:** rectangles de 44px, filet encre d'1px, texte Inter 0,9375rem ; précédés d'un libellé mono brume (« Par exemple »).
-- **State:** inversion encre/papier au survol ; ce sont des raccourcis de recherche, pas des filtres.
+- **Style:** rectangles de 44px, filet encre d'1px, texte Inter 0,9375rem ; précédés d'un libellé mono brume (« Récemment » pour les dernières ressources choisies, avec un bouton texte « Effacer » ; « Par exemple » pour des suggestions tirées de l'instance).
+- **State:** inversion encre/papier au survol ; ce sont des raccourcis qui choisissent directement la ressource, pas des filtres.
 
 ### Segmented control
 - **Style:** une barre encadrée d'un filet encre, segments séparés par des filets, texte mono 0,8125rem, 44px de haut. Le segment recommandé porte une mention mono bleue.

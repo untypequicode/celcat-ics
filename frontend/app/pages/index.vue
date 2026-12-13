@@ -3,6 +3,8 @@ import { HOME_PAGE } from "#shared/utils/pages";
 import { FAQ } from "~/utils/faq";
 import { addDays, todayParis, type Ymd } from "~/utils/dates";
 import type { ResourceType } from "~/composables/useCelcatUrlParser";
+import type { PickedResource } from "~/composables/useCalendarForm";
+import type { QuickPick } from "~/composables/useQuickPicks";
 
 const {
     celcatUrl,
@@ -33,6 +35,8 @@ const {
     customColors,
 } = useCalendarForm();
 
+const { recents, suggestions, remember, clearRecents } = useQuickPicks(baseUrl, resourceType);
+
 useSiteSeo({
     path: HOME_PAGE.path,
     title: HOME_PAGE.title,
@@ -42,14 +46,8 @@ useSiteSeo({
     faq: FAQ,
 });
 
-const EXAMPLES: { label: string; type: ResourceType; q: string }[] = [
-    { label: "CMI OSIA", type: "group", q: "OSIA" },
-    { label: "Salle A22", type: "room", q: "A22" },
-    { label: "Informatique", type: "module", q: "Informatique" },
-];
-
 const searchRef = ref<{
-    runExample: (t: ResourceType, q: string) => Promise<void>;
+    choosePreset: (t: ResourceType, item: { id: string; label: string; sub: string | null }) => Promise<void>;
     reset: () => void;
 }>();
 const moreRef = ref<{ focusPaste: () => void }>();
@@ -142,6 +140,16 @@ async function hidePreview() {
     document.getElementById("pv-tog")?.focus();
 }
 
+/** Choix dans la recherche : retenu dans les récents de l'instance. */
+function onSelect(p: PickedResource) {
+    pick(p);
+    remember({ type: resourceType.value, id: p.id, label: p.label, sub: p.sub });
+}
+
+function pickQuick(q: QuickPick) {
+    void searchRef.value?.choosePreset(q.type, q);
+}
+
 function changeResource() {
     searchRef.value?.reset();
     window.scrollTo({ top: 0, behavior: reduce.value ? "auto" : "smooth" });
@@ -173,9 +181,6 @@ const bounds = computed<{ from: Ymd; to: Ymd }>(() => {
     }
     return { from: start.value || today, to: end.value || today };
 });
-
-// Les exemples de recherche n'existent que sur l'instance par défaut.
-const isDefaultInstance = computed(() => normalizeBaseUrl(baseUrl.value) === DEFAULT_BASE_URL);
 
 const detectedHost = computed(() => {
     if (!detected.value) return null;
@@ -225,25 +230,27 @@ const detectedHost = computed(() => {
                     v-model:resource-type="resourceType"
                     :base-url="baseUrl"
                     :picked="picked"
-                    @select="pick"
+                    @select="onSelect"
                     @clear="unpick"
                     @open-paste="openPaste"
                 />
 
                 <div class="hx" :inert="cardOpen ? true : undefined">
                     <div class="hi">
-                        <ul v-if="isDefaultInstance" class="chips" aria-label="Exemples de recherche">
-                            <li class="lbl-l" aria-hidden="true">Par exemple</li>
-                            <li v-for="ex in EXAMPLES" :key="ex.label">
-                                <button
-                                    type="button"
-                                    class="chip"
-                                    @click="searchRef?.runExample(ex.type, ex.q)"
-                                >
-                                    {{ ex.label }}
-                                </button>
-                            </li>
-                        </ul>
+                        <FormQuickPicks
+                            v-if="recents.length"
+                            label="Récemment"
+                            :items="recents"
+                            clearable
+                            @pick="pickQuick"
+                            @clear="clearRecents"
+                        />
+                        <FormQuickPicks
+                            v-else
+                            label="Par exemple"
+                            :items="suggestions"
+                            @pick="pickQuick"
+                        />
                         <p class="unofficial">
                             Projet étudiant non officiel, sans lien avec l'université ni avec
                             l'éditeur de Celcat.

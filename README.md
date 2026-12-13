@@ -67,6 +67,7 @@ backend/    API Rust (axum) : interroge Celcat, met en cache et produit le fichi
 |---|---|
 | `GET /calendar.ics?resource_type=group&resource_id=…&past_days=14&future_days=120` | Flux iCal d'une ressource (`group`, `room`, `module`). Options : `base_url`, `calendar_name`, `colors`, `start`/`end`, `token`. |
 | `GET /resources?resource_type=group&q=OSIA` | Recherche de ressources sur l'instance. |
+| `GET /resources/sample?resource_type=group&count=3` | Quelques ressources au hasard de l'instance (suggestions de la page d'accueil ; `count` de 1 à 6, 3 par défaut). Mises en cache 10 min, même limite par IP que `/resources`. |
 | `POST /token` `{"cookie": "…", "base_url": "…"}` | Chiffre un cookie de session en jeton opaque (XChaCha20-Poly1305), lié à l'instance. |
 | `GET /health` | Sonde de santé. |
 

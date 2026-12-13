@@ -624,13 +624,15 @@ async fn fetch_range(
     }
 }
 
-/// Recherche de ressources (groupes, salles, matières) par nom.
-pub async fn search_resources(
+/// Une page de la liste de ressources Celcat : (total, éléments bruts).
+async fn fetch_resource_page(
     state: &AppState,
     base_url: &str,
     res_type: &str,
-    query: &str,
-) -> Result<Vec<Value>, CelcatError> {
+    term: &str,
+    page_size: u32,
+    page: u32,
+) -> Result<(u64, Vec<Value>), CelcatError> {
     let url = format!("{}/Home/ReadResourceListItems", base_url);
     let _permit = state
         .fetch_sem
@@ -643,8 +645,9 @@ pub async fn search_resources(
         .header("User-Agent", "Mozilla/5.0 (compatible; celcat-to-ics/1.1)")
         .header("Accept", "application/json")
         .query(&[
-            ("searchTerm", query),
-            ("pageSize", "30"),
+            ("searchTerm", term),
+            ("pageSize", &page_size.to_string()),
+            ("pageNumber", &page.to_string()),
             ("resType", resource_type_code(res_type)),
         ])
         .send()
@@ -653,17 +656,81 @@ pub async fn search_resources(
     let results = json
         .get("results")
         .and_then(|r| r.as_array())
-        .ok_or_else(|| CelcatError::Upstream("Format de réponse Celcat inattendu".into()))?;
-    Ok(results
+        .ok_or_else(|| CelcatError::Upstream("Format de réponse Celcat inattendu".into()))?
+        .clone();
+    let total = json
+        .get("total")
+        .and_then(|t| t.as_u64())
+        .unwrap_or(results.len() as u64);
+    Ok((total, results))
+}
+
+fn resource_item(r: &Value) -> Option<Value> {
+    let id = r.get("id")?.as_str()?;
+    Some(serde_json::json!({
+        "id": id,
+        "label": id.trim(),
+        "dept": r.get("dept").and_then(|d| d.as_str()).map(str::trim),
+    }))
+}
+
+/// Recherche de ressources (groupes, salles, matières) par nom.
+pub async fn search_resources(
+    state: &AppState,
+    base_url: &str,
+    res_type: &str,
+    query: &str,
+) -> Result<Vec<Value>, CelcatError> {
+    let (_, results) = fetch_resource_page(state, base_url, res_type, query, 30, 1).await?;
+    Ok(results.iter().filter_map(resource_item).collect())
+}
+
+/// Taille de page utilisée pour l'échantillonnage.
+const SAMPLE_PAGE_SIZE: u32 = 50;
+
+/// Entier aléatoire sans dépendance supplémentaire (`RandomState` est initialisé par l'OS).
+pub fn random_u64() -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    std::collections::hash_map::RandomState::new()
+        .build_hasher()
+        .finish()
+}
+
+/// Candidats pour les suggestions : une page tirée au hasard dans toute la liste Celcat
+/// (le terme `_` sert de joker). Le total est mis en cache, les éléments inutilisables sont écartés.
+pub async fn sample_page(
+    state: &AppState,
+    base_url: &str,
+    res_type: &str,
+) -> Result<Vec<Value>, CelcatError> {
+    let key = format!("{}|{}", base_url, res_type);
+    let (total, first) = match state.total_cache.get(&key).await {
+        Some(t) => (t, None),
+        None => {
+            let (t, items) =
+                fetch_resource_page(state, base_url, res_type, "_", SAMPLE_PAGE_SIZE, 1).await?;
+            state.total_cache.insert(key, t).await;
+            (t, Some(items))
+        }
+    };
+    let pages = total.div_ceil(SAMPLE_PAGE_SIZE as u64).max(1);
+    let page = (random_u64() % pages) as u32 + 1;
+    let items = match first {
+        Some(items) if page == 1 => items,
+        _ => {
+            fetch_resource_page(state, base_url, res_type, "_", SAMPLE_PAGE_SIZE, page)
+                .await?
+                .1
+        }
+    };
+    Ok(items
         .iter()
-        .filter_map(|r| {
-            let id = r.get("id")?.as_str()?;
-            Some(serde_json::json!({
-                "id": id,
-                "label": id.trim(),
-                "dept": r.get("dept").and_then(|d| d.as_str()).map(str::trim),
-            }))
+        .filter(|r| {
+            r.get("id")
+                .and_then(|i| i.as_str())
+                .is_some_and(|i| !i.trim().is_empty())
         })
+        .filter_map(resource_item)
         .collect())
 }
 

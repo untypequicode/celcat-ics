@@ -175,6 +175,10 @@ pub struct AppState {
     pub empty_since: Cache<String, u64>,
     /// Résultats de recherche de ressources (1 h).
     pub search_cache: Cache<String, Arc<Vec<Value>>>,
+    /// Nombre total de ressources par (instance, type), pour les suggestions (1 h).
+    pub total_cache: Cache<String, u64>,
+    /// Page de ressources candidates aux suggestions par (instance, type) (10 min).
+    pub sample_cache: Cache<String, Arc<Vec<Value>>>,
     /// Requêtes simultanées vers Celcat, tous clients confondus.
     pub fetch_sem: Semaphore,
     /// Requêtes entrantes en cours de traitement.
@@ -220,6 +224,13 @@ struct ResourcesQuery {
     resource_type: Option<String>,
     q: Option<String>,
     base_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct SampleQuery {
+    resource_type: Option<String>,
+    base_url: Option<String>,
+    count: Option<usize>,
 }
 
 type HttpError = (StatusCode, String);
@@ -410,6 +421,14 @@ fn build_state(
             .max_capacity(2_000)
             .time_to_live(secs(3_600))
             .build(),
+        total_cache: Cache::builder()
+            .max_capacity(2_000)
+            .time_to_live(secs(3_600))
+            .build(),
+        sample_cache: Cache::builder()
+            .max_capacity(2_000)
+            .time_to_live(secs(600))
+            .build(),
         rate: Cache::builder()
             .max_capacity(50_000)
             .time_to_live(secs(60))
@@ -450,6 +469,10 @@ fn build_router(state: Arc<AppState>, config: &Config) -> Router {
         .route(
             "/resources",
             get(resources_handler).layer(axum::middleware::from_fn(resources_deadline)),
+        )
+        .route(
+            "/resources/sample",
+            get(sample_handler).layer(axum::middleware::from_fn(resources_deadline)),
         )
         .route(
             "/token",
@@ -886,6 +909,60 @@ async fn resources_handler(
     Ok(axum::Json(
         serde_json::json!({ "results": results.as_ref() }),
     ))
+}
+
+/// `GET /resources/sample` : quelques ressources au hasard de l'instance, pour les suggestions.
+async fn sample_handler(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Query(params): Query<SampleQuery>,
+) -> Result<axum::Json<Value>, ApiError> {
+    let plain = |e: HttpError| ApiError(Box::new(e.into_response()));
+    let res_type = parse_resource_type(params.resource_type).map_err(plain)?;
+    let base_url = resolve_base_url(&state, params.base_url).map_err(plain)?;
+    let count = params.count.unwrap_or(3).clamp(1, 6);
+    let key = format!("{}|{}", base_url, res_type);
+
+    let candidates = match state.sample_cache.get(&key).await {
+        Some(c) => c,
+        None => {
+            check_rate(&state, "resources", &headers, peer).await?;
+            if state.celcat_down.get(&base_url).await.is_some() {
+                return Err(plain((
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "Celcat est momentanément injoignable".into(),
+                )));
+            }
+            state
+                .sample_cache
+                .try_get_with(key, async {
+                    celcat::sample_page(&state, &base_url, &res_type)
+                        .await
+                        .map(Arc::new)
+                })
+                .await
+                .map_err(|e| {
+                    warn!("Échantillon Celcat impossible: {}", e);
+                    if matches!(*e, celcat::CelcatError::Unreachable(_)) {
+                        let state = state.clone();
+                        let base_url = base_url.clone();
+                        tokio::spawn(async move { state.celcat_down.insert(base_url, ()).await });
+                    }
+                    plain(celcat_error_response(&e))
+                })?
+        }
+    };
+
+    // Mélange partiel (Fisher-Yates) : `count` éléments distincts.
+    let mut pool: Vec<&Value> = candidates.iter().collect();
+    let n = count.min(pool.len());
+    for i in 0..n {
+        let j = i + (celcat::random_u64() as usize) % (pool.len() - i);
+        pool.swap(i, j);
+    }
+    pool.truncate(n);
+    Ok(axum::Json(serde_json::json!({ "results": pool })))
 }
 
 fn valid_date(d: NaiveDate) -> bool {

@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Celcat → ICS · Ton emploi du temps Celcat dans ton agenda (maquette M1 « Dépliée »)</title>
+<meta name="description" content="Transforme ton emploi du temps Celcat en lien d'abonnement pour Google Agenda, Apple Calendrier ou Outlook, et vérifie ta semaine avant de t'abonner.">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,500&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #F6F4EF;
+  --paper-2: #ECE8E0;
+  --card: #FBFAF7;
+  --field: #FFFFFF;
+  --ink: #3B1C13;
+  --muted: #6E655F;
+  --line: #3B1C13;
+  --line-soft: #D6D0C6;
+  --tint: rgba(59,28,19,.06);
+  --blue: #006FA6;
+  --blue-big: #009DE0;
+  --on-blue: #FFFFFF;
+  --focus: #006FA6;
+  --danger: #B3261E;
+  --ok: #1B6B3A;
+  --ghost: #E4E0D8;
+  --ghost-line: rgba(59,28,19,.25);
+  --c-CM: #1F6F9F; --c-TD: #E8A33D; --c-TP: #6DBE8C; --c-EX: #C8402E;
+  --c-CM-fg: #fff; --c-TD-fg: #3B1C13; --c-TP-fg: #3B1C13; --c-EX-fg: #fff;
+  --hh: 56px; --gut: 46px; --head: 48px;
+  --serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Space Mono", ui-monospace, Menlo, monospace;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  color-scheme: light;
+}
+html[data-theme="sombre"] {
+  --paper: #120B08;
+  --paper-2: #1E1410;
+  --card: #1A110D;
+  --field: #1A100C;
+  --ink: #F6F4EF;
+  --muted: #A59F99;
+  --line: #F6F4EF;
+  --line-soft: #3A2D27;
+  --tint: rgba(246,244,239,.08);
+  --blue: #009DE0;
+  --on-blue: #120B08;
+  --focus: #009DE0;
+  --danger: #FF8A80;
+  --ok: #7FD39A;
+  --ghost: #2A201B;
+  --ghost-line: rgba(246,244,239,.22);
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 12px; scrollbar-color: var(--muted) var(--paper); }
+body {
+  margin: 0; min-height: 100vh; background: var(--paper); color: var(--ink);
+  font: 400 1rem/1.55 var(--sans); -webkit-font-smoothing: antialiased; overflow-wrap: break-word; overflow-x: hidden;
+}
+::selection { background: var(--blue-big); color: #120B08; }
+input, button, select { font: inherit; color: inherit; caret-color: var(--blue); }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+a { color: var(--blue); text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+input:focus-visible, select:focus-visible { outline-offset: 0; }
+svg { display: block; flex: none; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.mono { font-family: var(--mono); }
+
+.skip { position: absolute; left: 12px; top: -80px; z-index: 100; background: var(--ink); color: var(--paper); padding: 12px 16px; font: 700 .8125rem var(--mono); text-decoration: none; }
+.skip:focus { top: 12px; }
+
+.col { width: 100%; max-width: 720px; margin: 0 auto; padding-inline: 20px; }
+.col.wide { max-width: 1140px; }
+
+/* En-tête */
+.top { border-bottom: 1px solid var(--line); }
+.top .col { max-width: 1140px; display: flex; align-items: center; justify-content: space-between; min-height: 56px; }
+.brand { font: 700 .875rem var(--mono); letter-spacing: .04em; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; color: var(--ink); }
+.brand i { width: 12px; height: 12px; background: var(--blue-big); display: block; }
+.theme-btn { width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 1px solid var(--line); color: var(--ink); transition: background-color .15s, color .15s; }
+.theme-btn:hover { background: var(--ink); color: var(--paper); }
+.theme-btn:active { transform: translateY(1px); }
+
+/* Premier écran */
+.hero { padding-top: clamp(24px, 6vh, 56px); }
+.eyebrow { margin: 0 0 14px; font: 400 .75rem/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+h1 { font: 500 clamp(2.125rem, 8.2vw, 3.5rem)/1.05 var(--serif); letter-spacing: -.02em; margin: 0 0 16px; text-wrap: balance; }
+h1 em { font-style: italic; color: var(--blue); }
+.lead { margin: 0 0 28px; max-width: 54ch; color: var(--ink); text-wrap: pretty; }
+
+.step-head { display: flex; align-items: baseline; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; margin-bottom: 14px; }
+.step-num { font: italic 500 1.75rem/1 var(--serif); color: var(--blue); font-variant-numeric: tabular-nums; }
+.step-dash { color: var(--muted); font-family: var(--mono); }
+.step-title { font: 700 .8125rem/1.3 var(--mono); letter-spacing: .14em; text-transform: uppercase; margin: 0; }
+.step-head.sm { margin-top: 24px; }
+.step-head.sm .step-num { font-size: 1.375rem; }
+
+.search { position: relative; }
+.search svg.mag { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.search input {
+  width: 100%; height: 68px; padding: 0 56px 0 54px; background: var(--field); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 0; font-size: 1.1875rem; font-weight: 500; transition: border-color .15s, background-color .15s;
+}
+.search input::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
+.search input:hover { border-color: var(--blue); }
+.search input:focus-visible { border-color: var(--focus); outline: 3px solid var(--focus); outline-offset: 0; }
+.clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: none; place-items: center; background: none; border: 0; color: var(--muted); }
+.clear:hover { color: var(--ink); background: var(--tint); }
+.has-value .clear { display: grid; }
+.listbox { list-style: none; margin: 4px 0 0; padding: 0; background: var(--field); border: 1px solid var(--line); max-height: min(52vh, 380px); overflow: auto; overscroll-behavior: contain; }
+.opt { padding: 8px 18px; min-height: 56px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; border-bottom: 1px solid var(--line-soft); }
+.opt:last-child { border-bottom: 0; }
+.opt .n { font-weight: 600; }
+.opt .n b { font-weight: 600; text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.opt .s { font-size: .8125rem; color: var(--muted); }
+.opt:hover { background: var(--paper-2); }
+.opt[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.opt[aria-selected="true"] .s { color: inherit; opacity: .85; }
+.opt[aria-selected="true"] .n b { text-decoration-color: currentColor; }
+.empty { margin: 4px 0 0; padding: 14px 18px; border: 1px solid var(--line); background: var(--field); font-size: .9375rem; }
+.empty button { background: none; border: 0; padding: 0; color: var(--blue); text-decoration: underline; text-underline-offset: .2em; min-height: 44px; }
+
+.chips { margin: 14px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chips .lbl { font: 400 .75rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.chip { min-height: 44px; padding: 0 14px; background: none; border: 1px solid var(--line-soft); border-radius: 0; font-size: .9375rem; transition: background-color .15s, border-color .15s; }
+.chip:hover { background: var(--paper-2); border-color: var(--ink); }
+.chip:active { background: var(--line-soft); }
+
+.link-ask { margin: 6px 0 0; }
+.linkbtn { background: none; border: 0; color: var(--blue); text-decoration: underline; text-underline-offset: .2em; min-height: 44px; padding: 0 4px; font-weight: 500; }
+.linkbtn:hover { color: var(--ink); }
+.paste { margin-top: 4px; }
+.lbl-m { display: block; font: 400 .75rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+
+.in { width: 100%; min-height: 48px; padding: 10px 14px; background: var(--field); border: 1px solid var(--line); border-radius: 0; color: var(--ink); }
+.in:hover { border-color: var(--blue); }
+.in[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; padding: 9px 13px; }
+.hint { color: var(--muted); font-size: .875rem; margin: 6px 0 0; }
+.err { color: var(--danger); font-size: .875rem; font-weight: 500; margin: 6px 0 0; display: flex; gap: 6px; align-items: flex-start; }
+.err svg { margin-top: 3px; }
+
+/* Révélations (grille 0fr -> 1fr) */
+.reveal { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .45s var(--ease), visibility 0s .45s; }
+.reveal.open { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .45s var(--ease), visibility 0s; }
+.reveal > .inner { overflow: hidden; min-height: 0; padding: 0 4px; margin: 0 -4px; }
+.reveal.wide-r > .inner { padding: 0; margin: 0; }
+
+/* Carte de résultat */
+.card-wrap { padding-top: 28px; padding-bottom: 4px; }
+.card { border: 1px solid var(--line); background: var(--card); padding: 20px; scroll-margin-top: 16px; }
+.card:focus { outline: none; }
+.picked { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 16px; }
+.picked h2 { font: 500 1.5rem/1.15 var(--serif); letter-spacing: -.01em; margin: 0; }
+.picked p { margin: 2px 0 0; color: var(--muted); font-size: .9375rem; }
+.picked .linkbtn { margin: -10px -4px 0 0; }
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; }
+.radio { display: block; position: relative; margin-bottom: 8px; }
+.radio input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.radio .row { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; min-height: 56px; border: 1px solid var(--line-soft); background: var(--field); transition: border-color .15s, background-color .15s; }
+.radio .dot { width: 20px; height: 20px; border: 1.5px solid var(--ink); border-radius: 50%; margin-top: 2px; display: grid; place-items: center; }
+.radio .dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); transform: scale(0); transition: transform .2s var(--ease); }
+.radio input:checked + .row { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.radio input:checked + .row .dot::after { transform: scale(1); }
+.radio input:hover + .row { background: var(--paper-2); }
+.radio input:focus-visible + .row { outline: 3px solid var(--focus); outline-offset: 2px; }
+.radio .t { font-weight: 500; line-height: 1.3; }
+.radio .t em { font: 400 .75rem var(--mono); font-style: normal; letter-spacing: .04em; color: var(--blue); margin-left: 6px; white-space: nowrap; }
+.radio .d { display: block; font-size: .875rem; color: var(--muted); margin-top: 2px; }
+.dates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+@media (max-width: 459px) { .dates { grid-template-columns: 1fr; } }
+
+.actions { display: grid; gap: 10px; }
+.btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; padding: 10px 20px;
+  border: 1px solid var(--line); background: transparent; color: var(--ink); text-decoration: none; border-radius: 0;
+  font: 700 .8125rem var(--mono); letter-spacing: .06em; text-transform: uppercase;
+  transition: background-color .15s, color .15s, border-color .15s, transform .1s;
+}
+.btn:hover { background: var(--ink); color: var(--paper); }
+.btn:active { transform: translateY(1px); }
+.btn-cta { background: var(--blue); border-color: var(--blue); color: var(--on-blue); min-height: 66px; flex-direction: column; gap: 3px; }
+.btn-cta .row { display: inline-flex; align-items: center; gap: 10px; font-size: .9375rem; }
+.btn-cta small { font: 400 .75rem var(--mono); letter-spacing: .04em; text-transform: none; }
+.btn-cta:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.btn[aria-disabled="true"], .btn:disabled { opacity: .45; pointer-events: none; }
+.alt { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; font-size: .9375rem; color: var(--muted); margin: 0; }
+.alt a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; font-weight: 600; }
+.verify { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line-soft); margin-top: 14px; padding-top: 4px; }
+.verify .linkbtn { margin-left: -4px; }
+.vres { font-size: .9375rem; margin: 0; flex: 1 1 220px; color: var(--muted); }
+.vres.ok { color: var(--ok); }
+.vres svg { display: inline-block; vertical-align: -3px; margin-right: 6px; }
+.url { margin: 10px 0 0; font: 400 .75rem/1.5 var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mock-note { font-size: .8125rem; color: var(--muted); margin: 8px 0 0; min-height: 1.3em; }
+
+/* Plus d'options */
+.more-btn { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin-top: 14px; padding: 0; background: none; border: 0; border-top: 1px solid var(--line); text-align: left; font: 700 .8125rem var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+.more-btn:hover { color: var(--blue); }
+.more-btn svg { transition: transform .25s var(--ease); }
+.more-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.opts { padding: 8px 0 4px; display: grid; gap: 20px; }
+.colors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.col-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding-right: 10px; border: 1px solid var(--line-soft); background: var(--field); font-size: .875rem; }
+.col-row input[type=color] { width: 48px; height: 46px; border: 0; border-right: 1px solid var(--line-soft); padding: 3px; background: none; cursor: pointer; flex: none; }
+.col-row span { font: 700 .8125rem var(--mono); }
+.btn2 { min-height: 44px; padding: 0 14px; background: none; border: 1px solid var(--line-soft); font-size: .875rem; }
+.btn2:hover { border-color: var(--ink); background: var(--tint); }
+
+/* Bascule Mon lien / Ma semaine */
+.viewbar { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; border: 1px solid var(--line); background: var(--card); }
+.vb { min-height: 52px; padding: 8px 12px; background: none; border: 0; font: 400 .8125rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); display: flex; align-items: center; justify-content: center; gap: 10px; transition: background-color .15s, color .15s; }
+.vb + .vb { border-left: 1px solid var(--line); }
+.vb:hover { background: var(--paper-2); }
+.vb[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 700; }
+.vb:focus-visible { outline-offset: -5px; }
+
+/* Aperçu de la semaine */
+.week-wrap { padding-top: 12px; padding-bottom: 4px; }
+.preview { border: 1px solid var(--line); background: var(--card); min-width: 0; scroll-margin-top: 12px; }
+.ptool { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.nav { display: flex; gap: 4px; }
+.nb { width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 1px solid var(--line-soft); }
+.nb:hover:not(:disabled) { border-color: var(--ink); background: var(--tint); }
+.nb:active:not(:disabled) { background: var(--line-soft); }
+.nb:disabled { opacity: .4; }
+.wlabel { font: 500 1.1875rem/1.1 var(--serif); margin: 0 4px; flex: 1; min-width: 0; }
+.pmention { margin: 0; font: 400 .75rem/1.3 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 10px 16px; list-style: none; border-bottom: 1px solid var(--line-soft); font: 400 .75rem var(--mono); letter-spacing: .04em; }
+.legend li { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 12px; height: 12px; display: block; background: var(--k); border: 1px solid rgba(0,0,0,.3); }
+.dchips { display: flex; border-bottom: 1px solid var(--line); }
+.dchip { flex: 1; min-height: 44px; background: none; border: 0; border-right: 1px solid var(--line-soft); font: 400 .75rem var(--mono); text-transform: uppercase; color: var(--muted); }
+.dchip:last-child { border-right: 0; }
+.dchip[aria-current="true"] { color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--blue); }
+.dchip:active { background: var(--line-soft); }
+.dchip:focus-visible { outline-offset: -4px; }
+.stage { position: relative; }
+.scroller { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-left: var(--gut); overscroll-behavior-x: contain; scrollbar-width: thin; }
+.gutter { position: sticky; left: 0; z-index: 4; flex: 0 0 var(--gut); background: var(--card); border-right: 1px solid var(--line-soft); }
+.gutter .gh { height: var(--head); border-bottom: 1px solid var(--line); }
+.gutter .gb { position: relative; height: calc(11 * var(--hh)); }
+.gutter .h { position: absolute; right: 6px; font: 400 .6875rem/1 var(--mono); color: var(--muted); transform: translateY(-50%); font-variant-numeric: tabular-nums; }
+.day { flex: 0 0 calc(100% - var(--gut)); scroll-snap-align: start; min-width: 0; border-right: 1px solid var(--line-soft); }
+.day:last-child { border-right: 0; }
+.dh { height: var(--head); display: flex; align-items: baseline; justify-content: center; gap: 6px; padding-top: 12px; border-bottom: 1px solid var(--line); background: var(--card); font: 400 .75rem var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.dh b { font: 500 1.25rem/1 var(--serif); color: var(--ink); letter-spacing: 0; }
+.db { position: relative; height: calc(11 * var(--hh)); margin: 0; padding: 0; list-style: none;
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--hh) - 1px), var(--line-soft) calc(var(--hh) - 1px), var(--line-soft) var(--hh)); }
+.ev { position: absolute; left: 3px; right: 3px; padding: 5px 7px; overflow: hidden; background: var(--bg); color: var(--fg); border: 1px solid rgba(0,0,0,.3); font-size: .78rem; line-height: 1.25; transition: filter .15s; }
+.ev:hover { filter: brightness(1.07); }
+.ev:focus-visible { outline-offset: -3px; outline-color: var(--ink); }
+.ev .t { display: block; font: 700 .625rem/1.2 var(--mono); letter-spacing: .04em; margin-bottom: 2px; }
+.ev strong { display: block; font-weight: 600; }
+.ev .r { display: block; margin-top: 1px; }
+.ev.CM { --bg: var(--c-CM); --fg: var(--c-CM-fg); } .ev.TD { --bg: var(--c-TD); --fg: var(--c-TD-fg); }
+.ev.TP { --bg: var(--c-TP); --fg: var(--c-TP-fg); } .ev.EX { --bg: var(--c-EX); --fg: var(--c-EX-fg); }
+.ev.ghost { background: var(--ghost); border: 1px dashed var(--ghost-line); color: transparent; }
+@keyframes pulse { 50% { opacity: .55; } }
+.stage.loading .ev.ghost { animation: pulse 1.1s ease-in-out infinite; }
+.veil { position: absolute; inset: var(--head) 0 0 var(--gut); display: none; align-items: center; justify-content: center; padding: 16px; pointer-events: none; z-index: 3; }
+.veil p { margin: 0; max-width: 26ch; padding: 16px 20px; background: var(--paper); border: 1px dashed var(--line); font: 500 1.25rem/1.25 var(--serif); text-align: center; text-wrap: balance; }
+.veil p small { display: block; margin-top: 6px; font: 400 .8125rem var(--sans); color: var(--muted); }
+.stage.empty .veil { display: flex; }
+
+/* Sections basses */
+section.sec { margin-top: clamp(64px, 12vh, 104px); }
+h2.s { font: 500 clamp(1.625rem, 5.5vw, 2.25rem)/1.1 var(--serif); letter-spacing: -.015em; margin: 0 0 20px; text-wrap: balance; }
+h2.s em { font-style: italic; color: var(--blue); }
+ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; border-top: 1px solid var(--line); }
+ol.steps li { counter-increment: s; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 16px 0; border-bottom: 1px solid var(--line-soft); }
+ol.steps li::before { content: counter(s, decimal-leading-zero); font: 400 .875rem var(--mono); color: var(--blue); padding-top: 3px; }
+ol.steps b { display: block; font-weight: 600; }
+ol.steps span { color: var(--muted); }
+.faq { border-top: 1px solid var(--line); }
+.faq details { border-bottom: 1px solid var(--line-soft); }
+.faq summary { list-style: none; cursor: pointer; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-weight: 600; padding: 8px 0; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: ""; flex: none; width: 10px; height: 10px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-2px, -2px); transition: transform .2s var(--ease); }
+.faq details[open] summary::after { transform: rotate(-135deg); }
+.faq summary:hover { color: var(--blue); }
+.faq p { margin: 0 0 16px; max-width: 62ch; color: var(--muted); }
+footer { margin-top: clamp(64px, 12vh, 96px); padding: 24px 0 120px; border-top: 1px solid var(--line); color: var(--muted); font: 400 .75rem/1.6 var(--mono); }
+footer p { margin: 0; max-width: 70ch; }
+
+/* Chrome de maquette */
+.mock { position: fixed; right: 10px; bottom: 10px; z-index: 200; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; max-width: calc(100vw - 20px); font: 400 11px/1 var(--mono); background: #120B08; color: #F6F4EF; border: 1px solid #F6F4EF; opacity: .94; }
+.mock span { padding: 4px 8px; color: #C9C2BA; }
+.mock button { background: none; border: 0; border-left: 1px solid #5a4d46; color: inherit; font: inherit; padding: 0 9px; min-height: 36px; }
+.mock button:hover { background: #2a1d17; }
+.mock button[aria-pressed="true"] { background: #009DE0; color: #120B08; font-weight: 700; }
+.mock button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+@media (max-width: 899px) {
+  :root { --hh: 44px; }
+}
+@media (min-width: 900px) {
+  .scroller { overflow-x: hidden; scroll-snap-type: none; }
+  .day { flex: 1 1 0; }
+  .dchips { display: none; }
+  .pmention { margin-left: auto; }
+  .btn-cta, .actions .btn { width: 100%; }
+}
+@media (min-width: 900px) and (max-height: 760px) { :root { --hh: 48px; } }
+@media (max-width: 380px) { .colors { grid-template-columns: 1fr; } .wlabel { font-size: 1.0625rem; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .001ms !important; animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.hero > * { animation: rise .7s var(--ease) both; }
+.hero > *:nth-child(2) { animation-delay: .05s; }
+.hero > *:nth-child(3) { animation-delay: .1s; }
+.hero > *:nth-child(4) { animation-delay: .15s; }
+@media (prefers-reduced-motion: reduce) { .hero > * { animation: none; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#outil">Aller à l'outil</a>
+
+<header class="top">
+  <div class="col">
+    <a class="brand" href="#"><i aria-hidden="true"></i>Celcat → ICS</a>
+    <button class="theme-btn" id="theme" type="button" aria-label="Passer au thème sombre">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="outil">
+  <div class="col">
+    <div class="hero">
+      <p class="eyebrow">Outil gratuit · projet étudiant non officiel</p>
+      <h1>Ton emploi du temps Celcat <em>dans ton agenda</em></h1>
+      <p class="lead">Choisis ton groupe, vérifie ta semaine, puis ajoute-la à Google Agenda, Apple Calendrier ou Outlook : elle se met à jour toute seule. Sans compte.</p>
+
+      <div id="step1">
+        <div class="step-head"><span class="step-num" aria-hidden="true">01</span><span class="step-dash" aria-hidden="true">—</span><h2 class="step-title" id="s1t">Quel est ton groupe ?</h2></div>
+        <div id="field">
+          <div class="search" id="search">
+            <svg class="mag" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="q" type="text" role="combobox" aria-labelledby="s1t" aria-expanded="false" aria-controls="list" aria-autocomplete="list" aria-describedby="q-help" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Groupe, salle ou matière (ex. OSIA)">
+            <button class="clear" id="clear" type="button" aria-label="Effacer la recherche">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
+          <p class="sr" id="q-help">Tape au moins deux lettres, puis utilise les flèches haut et bas et Entrée pour choisir.</p>
+          <ul class="listbox" id="list" role="listbox" aria-label="Résultats" hidden></ul>
+          <p class="empty" id="empty" role="status" hidden></p>
+          <p class="sr" id="live" role="status" aria-live="polite"></p>
+        </div>
+
+        <ul class="chips" aria-label="Exemples">
+          <li class="lbl" aria-hidden="true">Par exemple</li>
+          <li><button class="chip" type="button" data-pick="osia301a">CMI OSIA301A</button></li>
+          <li><button class="chip" type="button" data-pick="l3a1">L3 Informatique A1</button></li>
+          <li><button class="chip" type="button" data-pick="a22">Salle A22/101</button></li>
+        </ul>
+        <p class="link-ask"><button class="linkbtn" id="paste-btn" type="button" aria-expanded="false" aria-controls="paste-box">J'ai déjà un lien Celcat</button></p>
+        <div class="paste" id="paste-box" hidden>
+          <label class="lbl-m" for="paste">Lien copié depuis Celcat</label>
+          <input class="in" id="paste" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://celcat.u-bordeaux.fr/calendar/…" aria-describedby="paste-msg">
+          <p class="hint" id="paste-msg">Colle l'adresse de ta page Celcat : le groupe et l'instance sont détectés.</p>
+          <p class="err" id="paste-err" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.01"/></svg><span>Ce lien ne ressemble pas à un lien Celcat. Copie-le depuis la barre d'adresse de ton navigateur.</span></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Carte de résultat -->
+    <div class="reveal" id="reveal" inert>
+      <div class="inner">
+        <div class="card-wrap">
+          <div class="card" id="card" tabindex="-1" aria-labelledby="picked-name">
+            <div class="picked">
+              <div>
+                <h2 id="picked-name">—</h2>
+                <p id="picked-sub"></p>
+              </div>
+              <button class="linkbtn" id="change" type="button">Changer</button>
+            </div>
+
+            <fieldset>
+              <legend class="sr">Période</legend>
+              <div class="step-head" style="margin-top:0"><span class="step-num" aria-hidden="true">02</span><span class="step-dash" aria-hidden="true">—</span><span class="step-title">Quelle période ?</span></div>
+              <label class="radio">
+                <input type="radio" name="per" value="auto" checked>
+                <span class="row"><span class="dot" aria-hidden="true"></span>
+                  <span><span class="t">Toute l'année, mise à jour auto<em>Recommandé</em></span>
+                  <span class="d">14 jours passés et 120 jours à venir, qui glissent chaque jour.</span></span></span>
+              </label>
+              <label class="radio">
+                <input type="radio" name="per" value="fixe">
+                <span class="row"><span class="dot" aria-hidden="true"></span>
+                  <span><span class="t">Dates précises</span>
+                  <span class="d">Une période fixe, par exemple un semestre.</span></span></span>
+              </label>
+              <div class="dates" id="dates" hidden>
+                <div>
+                  <label class="lbl-m" for="d1">Du</label>
+                  <input class="in" id="d1" type="date" value="2026-09-01">
+                </div>
+                <div>
+                  <label class="lbl-m" for="d2">Au</label>
+                  <input class="in" id="d2" type="date" value="2027-06-30" aria-describedby="d-err">
+                </div>
+                <p class="err" id="d-err" hidden style="grid-column:1/-1;margin-top:-4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.01"/></svg><span>La date de fin doit être après la date de début.</span></p>
+              </div>
+            </fieldset>
+
+            <div class="step-head sm"><span class="step-num" aria-hidden="true">03</span><span class="step-dash" aria-hidden="true">—</span><span class="step-title">Ajoute-le à ton agenda</span></div>
+            <div class="actions">
+              <a class="btn btn-cta" id="add" href="#" data-mock>
+                <span class="row"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="4" y="5" width="16" height="15"/><path d="M4 10h16M9 3v4M15 3v4M12 13v4M10 15h4"/></svg>Ajouter à mon agenda</span>
+                <small id="add-sub">dans Google Agenda</small>
+              </a>
+              <p class="alt" id="alt">Ou dans <a id="alt1" href="#" data-mock>Outlook</a> <a id="alt2" href="#" data-mock>Apple Calendrier</a></p>
+              <button class="btn" id="copy" type="button">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="9" y="9" width="11" height="11"/><path d="M5 15V4h11"/></svg>
+                <span id="copy-t">Copier le lien</span>
+              </button>
+            </div>
+            <p class="mock-note" id="note" role="status"></p>
+
+            <div class="verify">
+              <button class="linkbtn" id="verify" type="button">Vérifier</button>
+              <p class="vres" id="vres" role="status" aria-live="polite">Compte les cours trouvés avant de t'abonner.</p>
+            </div>
+            <p class="url" id="url" title=""></p>
+
+            <button class="more-btn" id="more-btn" type="button" aria-expanded="false" aria-controls="opts-r">
+              Plus d'options
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="reveal" id="opts-r" inert>
+              <div class="inner">
+                <div class="opts">
+                  <div>
+                    <label class="lbl-m" for="name">Nom du calendrier</label>
+                    <input class="in" id="name" type="text" placeholder="Par défaut : le nom du groupe" autocomplete="off">
+                  </div>
+                  <div>
+                    <span class="lbl-m" id="colors-l">Couleurs par type de cours</span>
+                    <div class="colors" role="group" aria-labelledby="colors-l">
+                      <label class="col-row"><input type="color" data-t="CM" value="#1F6F9F"><span>CM</span></label>
+                      <label class="col-row"><input type="color" data-t="TD" value="#E8A33D"><span>TD</span></label>
+                      <label class="col-row"><input type="color" data-t="TP" value="#6DBE8C"><span>TP</span></label>
+                      <label class="col-row"><input type="color" data-t="EX" value="#C8402E"><span>Examen</span></label>
+                    </div>
+                    <p class="hint">Ma semaine change en direct. Toutes les applis n'affichent pas ces couleurs.</p>
+                    <button class="btn2" id="reset-col" type="button" style="margin-top:8px">Rétablir les couleurs</button>
+                  </div>
+                  <div>
+                    <label class="lbl-m" for="inst">Instance Celcat</label>
+                    <input class="in" id="inst" type="url" value="https://celcat.u-bordeaux.fr/calendar" autocomplete="off" spellcheck="false">
+                    <p class="hint">Change-la seulement si ton université n'est pas Bordeaux.</p>
+                  </div>
+                  <div>
+                    <label class="lbl-m" for="cookie">Cookie de session (rare)</label>
+                    <input class="in" id="cookie" type="text" autocomplete="off" spellcheck="false" aria-describedby="cookie-h">
+                    <p class="hint" id="cookie-h">Seulement si ton Celcat demande une connexion. Il reste dans le lien : ne le partage pas.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="viewbar" role="group" aria-label="Affichage">
+            <button class="vb" id="vb-lien" type="button" aria-pressed="true">Mon lien</button>
+            <button class="vb" id="vb-sem" type="button" aria-pressed="false" aria-controls="week-r">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="4" y="5" width="16" height="15"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Ma semaine
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Aperçu : pleine largeur de contenu -->
+  <div class="col wide">
+    <div class="reveal wide-r" id="week-r" inert>
+      <div class="inner">
+        <div class="week-wrap">
+          <section class="preview" id="preview" aria-labelledby="ph">
+            <h2 class="sr" id="ph">Ma semaine</h2>
+            <div class="ptool">
+              <div class="nav">
+                <button class="nb" id="prev" type="button" aria-label="Semaine précédente"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+                <button class="nb" id="next" type="button" aria-label="Semaine suivante"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+              </div>
+              <p class="wlabel" id="wlabel" aria-live="polite"></p>
+              <p class="pmention">Aperçu — les données viennent de Celcat</p>
+            </div>
+            <ul class="legend" aria-label="Types de cours">
+              <li style="--k:var(--c-CM)"><i></i>CM</li>
+              <li style="--k:var(--c-TD)"><i></i>TD</li>
+              <li style="--k:var(--c-TP)"><i></i>TP</li>
+              <li style="--k:var(--c-EX)"><i></i>Examen</li>
+            </ul>
+            <div class="dchips" id="dchips" role="group" aria-label="Aller à un jour"></div>
+            <div class="stage" id="stage">
+              <div class="scroller" id="scroller" role="region" aria-label="Semaine : défile horizontalement pour changer de jour"></div>
+              <div class="veil"><p>Pas de cours cette semaine<small>Vacances de fin d'année.</small></p></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <section class="sec" aria-labelledby="h-how">
+      <h2 class="s" id="h-how">Mode d'emploi <em>en trois étapes</em></h2>
+      <ol class="steps">
+        <li><div><b>Cherche ton groupe.</b><span>Tape quelques lettres de son nom, puis choisis-le dans la liste.</span></div></li>
+        <li><div><b>Vérifie ta semaine.</b><span>« Ma semaine » montre tes cours tels que Celcat les donne. Garde « Toute l'année » pour que tout reste à jour.</span></div></li>
+        <li><div><b>Ajoute-le à ton agenda.</b><span>Un appui sur le gros bouton ouvre ton application. Sinon, copie le lien et colle-le dans « À partir de l'URL ».</span></div></li>
+      </ol>
+    </section>
+
+    <section class="sec" aria-labelledby="h-faq">
+      <h2 class="s" id="h-faq">Questions <em>fréquentes</em></h2>
+      <div class="faq">
+        <details><summary>Faut-il un compte ou un mot de passe ?</summary><p>Non. Aucun identifiant universitaire n'est demandé : le service lit uniquement l'emploi du temps public, comme ton navigateur le fait sur Celcat.</p></details>
+        <details><summary>À quelle fréquence le calendrier est-il mis à jour ?</summary><p>Les données sont relues sur Celcat dès qu'elles ont plus de 5 minutes. Ensuite, le rythme dépend de ton application : environ toutes les heures pour Apple Calendrier et Outlook, jusqu'à une journée pour Google Agenda.</p></details>
+        <details><summary>Ça marche avec une autre université que Bordeaux ?</summary><p>Oui, avec toute instance Celcat Calendar publique. Colle un lien de ton Celcat (« J'ai déjà un lien Celcat ») : l'adresse de l'instance est détectée automatiquement.</p></details>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="col">
+    <p>Projet étudiant gratuit et open source, sans lien avec l'université ni l'éditeur de Celcat. Vérifie toujours les examens sur la source officielle.</p>
+  </div>
+</footer>
+
+<div class="mock" role="group" aria-label="Chrome de maquette : état de l'interface">
+  <span>État :</span>
+  <button type="button" data-etat="vide" aria-pressed="true">Vide</button>
+  <button type="button" data-etat="recherche" aria-pressed="false">Recherche ouverte</button>
+  <button type="button" data-etat="pret" aria-pressed="false">Lien prêt</button>
+  <button type="button" data-etat="semaine" aria-pressed="false">Semaine</button>
+  <button type="button" data-etat="erreur" aria-pressed="false">Erreur</button>
+</div>
+
+<script>
+(function () {
+  var $ = function (id, r) { return r ? r.querySelector(id) : document.getElementById(id); };
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var isApple = /iPhone|iPad|iPod|Macintosh|Mac OS X/.test(navigator.userAgent);
+  var DATA = [
+    { id: 'osia301a', n: 'CMI OSIA301A', s: 'Commun 1 et 2-3 cycles', c: 100 },
+    { id: 'osia301a11', n: 'CMI OSIA301A11', s: 'Sous-groupe TD 1', c: 64 },
+    { id: 'osia401a', n: 'CMI OSIA401A', s: 'Commun 4e année', c: 87 },
+    { id: 'm1osia', n: 'M1 CMI OSIA', s: 'Master 1', c: 112 },
+    { id: 'l3a1', n: 'L3 Informatique groupe A1', s: 'Licence 3', c: 93 },
+    { id: 'a22', n: 'Salle A22/101', s: 'Salle · bâtiment A22', c: 41 },
+    { id: 'a29', n: 'Salle A29/204', s: 'Salle · bâtiment A29', c: 38 },
+    { id: 'phys', n: 'Physique quantique', s: 'Matière · semestre 5', c: 27 }
+  ];
+  var q = $('q'), list = $('list'), empty = $('empty'), live = $('live'), search = $('search');
+  var selected = null, active = -1, shown = [], weekOpen = false;
+  var norm = function (s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+  var esc = function (s) { return s.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var isMobile = function () { return matchMedia('(max-width: 899px)').matches; };
+
+  /* ---------- Combobox ---------- */
+  function highlight(name, term) {
+    if (!term) return esc(name);
+    var i = name.toLowerCase().indexOf(term.toLowerCase());
+    if (i < 0) return esc(name);
+    return esc(name.slice(0, i)) + '<b>' + esc(name.slice(i, i + term.length)) + '</b>' + esc(name.slice(i + term.length));
+  }
+  function setOpen(open) {
+    list.hidden = !open;
+    q.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!open) { active = -1; q.removeAttribute('aria-activedescendant'); }
+  }
+  function render() {
+    var term = q.value.trim(), nt = norm(term);
+    search.classList.toggle('has-value', q.value.length > 0);
+    empty.hidden = true; list.innerHTML = '';
+    if (selected || nt.length < 2) { setOpen(false); live.textContent = ''; return; }
+    shown = DATA.filter(function (d) { return norm(d.n).indexOf(nt) > -1 || norm(d.s).indexOf(nt) > -1; });
+    if (!shown.length) {
+      setOpen(false);
+      empty.innerHTML = 'Aucun résultat pour « ' + esc(term) + ' ». Essaie un code de groupe (ex. OSIA301A) ou <button type="button" id="open-paste">colle un lien Celcat</button>.';
+      empty.hidden = false; live.textContent = 'Aucun résultat';
+      $('open-paste').onclick = function () { togglePaste(true); $('paste').focus(); };
+      return;
+    }
+    shown.forEach(function (d, i) {
+      var li = document.createElement('li');
+      li.id = 'o' + i; li.className = 'opt'; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
+      li.innerHTML = '<span class="n">' + highlight(d.n, term) + '</span><span class="s">' + esc(d.s) + '</span>';
+      li.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      li.addEventListener('click', function () { choose(d); });
+      list.appendChild(li);
+    });
+    setOpen(true);
+    live.textContent = shown.length + (shown.length > 1 ? ' résultats' : ' résultat');
+    setActive(0);
+  }
+  function setActive(i) {
+    var opts = list.children;
+    if (!opts.length) return;
+    active = (i + opts.length) % opts.length;
+    for (var k = 0; k < opts.length; k++) opts[k].setAttribute('aria-selected', k === active ? 'true' : 'false');
+    q.setAttribute('aria-activedescendant', opts[active].id);
+    opts[active].scrollIntoView({ block: 'nearest' });
+  }
+  q.addEventListener('input', function () { if (selected) deselect(true); render(); });
+  q.addEventListener('keydown', function (e) {
+    var open = !list.hidden;
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) render(); else setActive(active + 1); }
+    else if (e.key === 'ArrowUp' && open) { e.preventDefault(); setActive(active - 1); }
+    else if (e.key === 'Home' && open && e.ctrlKey) { e.preventDefault(); setActive(0); }
+    else if (e.key === 'Enter' && open && active > -1) { e.preventDefault(); choose(shown[active]); }
+    else if (e.key === 'Escape') { if (open) { e.preventDefault(); setOpen(false); } else if (q.value) { q.value = ''; render(); } }
+  });
+  q.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== q) setOpen(false); }, 120); });
+  q.addEventListener('focus', function () { if (!selected && norm(q.value).length >= 2) render(); });
+  $('clear').addEventListener('click', function () { if (selected) deselect(true); q.value = ''; render(); q.focus(); });
+
+  /* ---------- Choix du groupe ---------- */
+  var reveal = $('reveal');
+  function choose(d, quiet) {
+    selected = d; q.value = d.n; render(); setOpen(false);
+    $('picked-name').textContent = d.n; $('picked-sub').textContent = d.s;
+    $('name').placeholder = 'Par défaut : ' + d.n;
+    $('vres').className = 'vres'; $('vres').textContent = 'Compte les cours trouvés avant de t\'abonner.';
+    reveal.classList.add('open'); reveal.inert = false;
+    updateLinks();
+    if (weekOpen) { week = 0; dayIdx = 0; build(); }
+    if (!quiet) setTimeout(function () { $('card').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); }, 140);
+  }
+  function deselect(keepText) {
+    selected = null; setView('lien', true);
+    reveal.classList.remove('open'); reveal.inert = true;
+    if (!keepText) q.value = '';
+  }
+  $('change').addEventListener('click', function () { deselect(false); render(); q.focus(); window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); });
+  document.querySelectorAll('[data-pick]').forEach(function (b) {
+    b.addEventListener('click', function () { choose(DATA.filter(function (d) { return d.id === b.dataset.pick; })[0]); });
+  });
+
+  /* ---------- Lien Celcat collé ---------- */
+  function togglePaste(open) {
+    $('paste-btn').setAttribute('aria-expanded', open ? 'true' : 'false'); $('paste-box').hidden = !open;
+  }
+  $('paste-btn').addEventListener('click', function () { var o = this.getAttribute('aria-expanded') !== 'true'; togglePaste(o); if (o) $('paste').focus(); });
+  $('paste').addEventListener('input', function () {
+    var v = this.value.trim(), ok = true, msg = $('paste-msg');
+    if (v) {
+      try {
+        var u = new URL(v); ok = /^https?:$/.test(u.protocol) && /calendar/i.test(u.pathname);
+        if (ok) { $('inst').value = u.origin + u.pathname.replace(/(\/calendar).*/i, '$1'); msg.textContent = 'Instance détectée : ' + u.host + ' · groupe trouvé : ' + DATA[0].n; choose(DATA[0], true); }
+      } catch (e) { ok = false; }
+    } else msg.textContent = 'Colle l\'adresse de ta page Celcat : le groupe et l\'instance sont détectés.';
+    $('paste-err').hidden = ok; this.setAttribute('aria-invalid', ok ? 'false' : 'true');
+    this.setAttribute('aria-describedby', ok ? 'paste-msg' : 'paste-err');
+  });
+
+  /* ---------- Période, liens ---------- */
+  var d1 = $('d1'), d2 = $('d2');
+  function mode() { return document.querySelector('input[name=per]:checked').value; }
+  function dateOk() { return mode() === 'auto' || (d1.value && d2.value && d2.value > d1.value); }
+  function updateLinks() {
+    if (!selected) return;
+    var ok = dateOk();
+    $('d-err').hidden = ok; d2.setAttribute('aria-invalid', ok ? 'false' : 'true');
+    var url = 'https://celcat.ethanfacca.fr/ics/' + selected.id + '.ics' + (mode() === 'auto' ? '?glissant=1' : '?du=' + d1.value + '&au=' + d2.value);
+    $('url').textContent = url; $('url').title = url;
+    var enc = encodeURIComponent(url), nm = encodeURIComponent($('name').value || selected.n);
+    var google = 'https://calendar.google.com/calendar/render?cid=' + enc;
+    var apple = url.replace(/^https?:\/\//, 'webcal://');
+    var outlook = 'https://outlook.live.com/calendar/0/addfromweb?url=' + enc + '&name=' + nm;
+    var add = $('add'), a1 = $('alt1'), a2 = $('alt2');
+    if (isApple) { add.href = apple; $('add-sub').textContent = 'dans Apple Calendrier'; a1.href = google; a1.textContent = 'Google Agenda'; a2.href = outlook; a2.textContent = 'Outlook'; }
+    else { add.href = google; $('add-sub').textContent = 'dans Google Agenda'; a1.href = apple; a1.textContent = 'Apple Calendrier'; a2.href = outlook; a2.textContent = 'Outlook'; }
+    add.setAttribute('aria-disabled', ok ? 'false' : 'true');
+    $('copy').disabled = !ok; $('verify').disabled = !ok;
+    $('alt').style.opacity = ok ? '' : '.4'; $('alt').style.pointerEvents = ok ? '' : 'none';
+    window.__url = url;
+  }
+  document.querySelectorAll('input[name=per]').forEach(function (r) {
+    r.addEventListener('change', function () { $('dates').hidden = mode() === 'auto'; updateLinks(); });
+  });
+  [d1, d2, $('name')].forEach(function (el) { el.addEventListener('input', updateLinks); });
+
+  document.querySelectorAll('[data-mock]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (a.getAttribute('aria-disabled') === 'true') return;
+      $('note').textContent = 'Maquette : ici, ton application d\'agenda s\'ouvrirait (' + a.textContent.replace(/\s+/g, ' ').trim() + ').';
+    });
+  });
+  var copyT = $('copy-t'), copyTimer;
+  $('copy').addEventListener('click', function () {
+    if (!dateOk()) return;
+    var done = function () { copyT.textContent = 'Lien copié'; clearTimeout(copyTimer); copyTimer = setTimeout(function () { copyT.textContent = 'Copier le lien'; }, 2000); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(window.__url).then(done, done); else done();
+  });
+  var checkSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  $('verify').addEventListener('click', function () {
+    if (!selected || !dateOk()) return;
+    var v = $('vres'); v.className = 'vres'; v.textContent = 'Vérification…';
+    setTimeout(function () { v.className = 'vres ok'; v.innerHTML = checkSvg + selected.c + ' cours trouvés · prochain cours : lundi 14 décembre à 09:30'; }, reduce ? 0 : 700);
+  });
+
+  /* ---------- Plus d'options ---------- */
+  var mb = $('more-btn'), mr = $('opts-r');
+  function toggleMore(open) { mb.setAttribute('aria-expanded', open ? 'true' : 'false'); mr.classList.toggle('open', open); mr.inert = !open; }
+  mb.addEventListener('click', function () { toggleMore(mb.getAttribute('aria-expanded') !== 'true'); });
+
+  /* ---------- Couleurs en direct ---------- */
+  function lum(hex) { var c = [1, 3, 5].map(function (i) { var v = parseInt(hex.substr(i, 2), 16) / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+  function fg(hex) { var l = lum(hex); return (1.05 / (l + .05)) >= ((l + .05) / (lum('#3B1C13') + .05)) ? '#fff' : '#3B1C13'; }
+  function applyColor(t, v) { document.documentElement.style.setProperty('--c-' + t, v); document.documentElement.style.setProperty('--c-' + t + '-fg', fg(v)); }
+  var cin = [].slice.call(document.querySelectorAll('input[type=color]'));
+  cin.forEach(function (i) { i.dataset.def = i.value; i.addEventListener('input', function () { applyColor(i.dataset.t, i.value); }); });
+  $('reset-col').addEventListener('click', function () { cin.forEach(function (i) { i.value = i.dataset.def; applyColor(i.dataset.t, i.value); }); });
+
+  /* ---------- Ma semaine ---------- */
+  var BASE = new Date(2026, 11, 14), HR = 11;
+  var EV = [
+    [0,'CM','Analyse','Amphi A22/101',9.5,11.5],[0,'TD','Algorithmique','Salle B12',14,16],
+    [1,'TP','Python','Salle info A29',8,10],[1,'CM','Probabilités','Amphi A22/101',10.25,12.25],[1,'TD','Anglais','Salle C03',14,15.5],
+    [2,'TD','Analyse','Salle A22/104',8,10],[2,'CM','Algorithmique','Amphi A22/101',10.25,12.25],
+    [3,'CM','Bases de données','Amphi B01',9.5,11.5],[3,'TP','Python','Salle info A29',13.75,16.75],
+    [4,'EX','Algorithmique','Amphi A22/101',9,11],[4,'TD','Probabilités','Salle A22/102',14,16]
+  ];
+  var GHOST = [[0,9.5,2],[0,14,2],[1,8,2],[1,10.25,2],[2,8,2],[2,10.25,2],[3,9.5,2],[3,13.75,3],[4,9,2],[4,14,2]];
+  var week = 0, dayIdx = 0, ghostOn = false;
+  var fmtD = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
+  var fmtY = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  var fmtW = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' });
+  var fmtL = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  var tm = function (h) { var m = Math.round(h * 60); return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); };
+  function evFor(w) {
+    if (w === 2 || w === 3) return [];
+    var l = EV.filter(function (e) { return !(w === 1 && e[0] >= 3); });
+    if (w !== 0) l = l.map(function (e) { return e[1] === 'EX' ? [e[0], 'TD', e[2], 'Salle A22/102', e[4] + 5, e[5] + 5] : e; });
+    return l;
+  }
+  function build() {
+    var s = $('scroller'), lst = ghostOn ? GHOST : evFor(week);
+    var d0 = new Date(BASE); d0.setDate(d0.getDate() + week * 7);
+    var d4 = new Date(d0); d4.setDate(d4.getDate() + 4);
+    $('wlabel').textContent = d0.getMonth() === d4.getMonth() ? d0.getDate() + ' – ' + fmtY.format(d4) : fmtD.format(d0) + ' – ' + fmtY.format(d4);
+    var h = '<div class="gutter"><div class="gh"></div><div class="gb">';
+    for (var i = 1; i < HR; i++) h += '<span class="h" style="top:calc(var(--hh)*' + i + ')">' + tm(8 + i) + '</span>';
+    h += '</div></div>';
+    var chips = '';
+    for (var d = 0; d < 5; d++) {
+      var dd = new Date(d0); dd.setDate(dd.getDate() + d);
+      var wd = fmtW.format(dd).replace('.', '');
+      h += '<div class="day"><div class="dh" aria-hidden="true">' + wd + ' <b>' + dd.getDate() + '</b></div><ol class="db" aria-label="' + fmtL.format(dd) + '">';
+      lst.forEach(function (e) {
+        if (e[0] !== d) return;
+        if (ghostOn) { h += '<li class="ev ghost" aria-hidden="true" style="top:calc(var(--hh)*' + (e[1] - 8) + ');height:calc(var(--hh)*' + e[2] + ' - 2px)"></li>'; return; }
+        h += '<li class="ev ' + e[1] + '" tabindex="0" style="top:calc(var(--hh)*' + (e[4] - 8) + ');height:calc(var(--hh)*' + (e[5] - e[4]) + ' - 2px)"><span class="t">' + (e[1] === 'EX' ? 'EXAMEN' : e[1]) + ' · ' + tm(e[4]) + '–' + tm(e[5]) + '</span><strong>' + e[2] + '</strong><span class="r">' + e[3] + '</span></li>';
+      });
+      h += '</ol></div>';
+      chips += '<button class="dchip" type="button" data-d="' + d + '" aria-current="' + (d === dayIdx) + '">' + wd + ' ' + dd.getDate() + '</button>';
+    }
+    s.innerHTML = h; $('dchips').innerHTML = chips;
+    if (isMobile()) s.tabIndex = 0; else s.removeAttribute('tabindex');
+    $('stage').classList.toggle('loading', ghostOn);
+    $('stage').classList.toggle('empty', !ghostOn && !lst.length);
+    $('scroller').setAttribute('aria-busy', ghostOn ? 'true' : 'false');
+    $('prev').disabled = week <= -2; $('next').disabled = week >= 6;
+    s.scrollLeft = 0;
+    requestAnimationFrame(function () { goDay(dayIdx, true); });
+  }
+  function dayW() { var s = $('scroller'); return s.clientWidth - $('.gutter', s).offsetWidth; }
+  function goDay(i, instant) {
+    if (!isMobile()) return;
+    $('scroller').scrollTo({ left: i * dayW(), behavior: (instant || reduce) ? 'auto' : 'smooth' });
+  }
+  function markChips() { [].forEach.call(document.querySelectorAll('.dchip'), function (c) { c.setAttribute('aria-current', String(+c.dataset.d === dayIdx)); }); }
+  $('dchips').addEventListener('click', function (e) { var b = e.target.closest('.dchip'); if (!b) return; dayIdx = +b.dataset.d; goDay(dayIdx); markChips(); });
+  var sT; $('scroller').addEventListener('scroll', function () {
+    if (!isMobile()) return; clearTimeout(sT);
+    sT = setTimeout(function () { var n = Math.max(0, Math.min(4, Math.round($('scroller').scrollLeft / dayW()))); if (n !== dayIdx) { dayIdx = n; markChips(); } }, 80);
+  });
+  function nav(dw) { week = Math.max(-2, Math.min(6, week + dw)); build(); }
+  $('prev').addEventListener('click', function () { nav(-1); });
+  $('next').addEventListener('click', function () { nav(1); });
+  addEventListener('resize', function () { if (weekOpen) { build(); } });
+
+  var wr = $('week-r'), ghostT;
+  function setView(v, quiet) {
+    var open = v === 'sem' && !!selected;
+    weekOpen = open;
+    $('vb-lien').setAttribute('aria-pressed', open ? 'false' : 'true');
+    $('vb-sem').setAttribute('aria-pressed', open ? 'true' : 'false');
+    wr.classList.toggle('open', open); wr.inert = !open;
+    clearTimeout(ghostT);
+    if (open) {
+      week = 0; dayIdx = 0;
+      if (!quiet && !reduce) { ghostOn = true; build(); ghostT = setTimeout(function () { ghostOn = false; build(); }, 500); }
+      else { ghostOn = false; build(); }
+      if (!quiet) setTimeout(function () { $('preview').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }, 80);
+    }
+  }
+  $('vb-sem').addEventListener('click', function () { setView('sem'); });
+  $('vb-lien').addEventListener('click', function () {
+    var was = weekOpen; setView('lien');
+    if (was) $('card').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  });
+
+  /* ---------- FAQ n'a pas besoin de JS (details) · Thème ---------- */
+  var root = document.documentElement;
+  function setTheme(t) {
+    root.setAttribute('data-theme', t);
+    $('theme').setAttribute('aria-label', t === 'sombre' ? 'Passer au thème clair' : 'Passer au thème sombre');
+  }
+  $('theme').addEventListener('click', function () { setTheme(root.getAttribute('data-theme') === 'sombre' ? 'clair' : 'sombre'); });
+
+  /* ---------- États de la maquette ---------- */
+  var mockBtns = document.querySelectorAll('.mock button');
+  function setEtat(e, quiet) {
+    mockBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.etat === e ? 'true' : 'false'); });
+    deselect(false); toggleMore(false); togglePaste(false); q.value = ''; $('note').textContent = '';
+    document.querySelector('input[name=per][value=auto]').checked = true; $('dates').hidden = true;
+    d1.value = '2026-09-01'; d2.value = '2027-06-30';
+    if (e === 'recherche') { q.value = 'OSIA'; render(); }
+    else if (e === 'pret') { choose(DATA[0], true); }
+    else if (e === 'semaine') { choose(DATA[0], true); setView('sem', true); }
+    else if (e === 'erreur') {
+      document.querySelector('input[name=per][value=fixe]').checked = true; $('dates').hidden = false;
+      d1.value = '2026-12-20'; d2.value = '2026-12-05';
+      choose(DATA[0], true);
+    } else render();
+    if (!quiet && e !== 'vide') window.scrollTo({ top: 0 });
+  }
+  mockBtns.forEach(function (b) { b.addEventListener('click', function () { setEtat(b.dataset.etat); }); });
+
+  var p = new URLSearchParams(location.search);
+  setTheme(p.get('theme') === 'sombre' ? 'sombre' : 'clair');
+  var etat = p.get('etat');
+  if (['vide', 'recherche', 'pret', 'semaine', 'erreur'].indexOf(etat) < 0) etat = 'vide';
+  setEtat(etat, true);
+  if ((etat === 'vide' || etat === 'recherche') && matchMedia('(hover: hover) and (pointer: fine)').matches) q.focus({ preventScroll: true });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Celcat → ICS · Maquette A « Raffinée »</title>
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,500&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #F6F4EF;
+  --paper-2: #ECE8E0;
+  --ink: #3B1C13;
+  --muted: #6E655F;
+  --line: #3B1C13;
+  --line-soft: #D6D0C6;
+  --blue: #006FA6;       /* texte, focus, boutons en clair (AA) */
+  --blue-big: #009DE0;   /* grands aplats */
+  --on-blue: #FFFFFF;
+  --danger: #B3261E;
+  --ok: #1B6B3A;
+  --field: #FFFFFF;
+  --focus: #006FA6;
+  --step-size: 1.75rem;
+  color-scheme: light;
+}
+html[data-theme="sombre"] {
+  --paper: #120B08;
+  --paper-2: #1E1410;
+  --ink: #F6F4EF;
+  --muted: #9C9691;
+  --line: #F6F4EF;
+  --line-soft: #3A2D27;
+  --blue: #009DE0;
+  --blue-big: #009DE0;
+  --on-blue: #120B08;
+  --danger: #FF8A80;
+  --ok: #7FD39A;
+  --field: #1A100C;
+  --focus: #009DE0;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 16px; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 400 1rem/1.55 "Inter", system-ui, sans-serif;
+  padding-bottom: 72px;
+  overflow-x: hidden;
+}
+::selection { background: var(--blue-big); color: #120B08; }
+input, button, textarea { font: inherit; color: inherit; caret-color: var(--blue); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.mono { font-family: "Space Mono", ui-monospace, monospace; }
+.serif { font-family: "Fraunces", Georgia, serif; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[hidden] { display: none !important; }
+* { scrollbar-color: var(--muted) transparent; }
+
+.skip { position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--ink); color: var(--paper); padding: 12px 16px; font-family: "Space Mono", monospace; font-size: .8125rem; text-decoration: none; }
+.skip:focus { top: 12px; }
+
+.wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding-inline: 20px; }
+
+/* ---------- En-tête ---------- */
+.top { border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 56px; }
+.brand { font-family: "Space Mono", monospace; font-weight: 700; font-size: .875rem; letter-spacing: .04em; display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+.brand i { width: 12px; height: 12px; background: var(--blue-big); display: block; }
+.theme-btn { width: 44px; height: 44px; display: inline-grid; place-items: center; background: transparent; border: 1px solid var(--line); cursor: pointer; transition: background-color .15s, color .15s; }
+.theme-btn:hover { background: var(--ink); color: var(--paper); }
+.theme-btn:active { transform: translateY(1px); }
+.theme-btn svg { width: 20px; height: 20px; }
+
+.hero { padding: 28px 0 24px; position: relative; }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+h1 { font-family: "Fraunces", Georgia, serif; font-weight: 500; font-size: clamp(1.875rem, 7.4vw, 3.25rem); line-height: 1.06; letter-spacing: -0.02em; margin: 0; text-wrap: balance; max-width: 18ch; }
+h1 em { font-style: italic; color: var(--blue); }
+.hero p { margin: 0; max-width: 60ch; color: var(--ink); }
+.hero .legal { font-family: "Space Mono", monospace; font-size: .75rem; color: var(--muted); letter-spacing: .02em; }
+.blocks { display: none; }
+
+/* ---------- Outil ---------- */
+.tool { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding-bottom: 48px; }
+.steps { display: grid; gap: 28px; min-width: 0; }
+.step { min-width: 0; border-top: 1px solid var(--line); padding-top: 14px; }
+.step-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+.step-num { font-family: "Fraunces", Georgia, serif; font-style: italic; font-size: var(--step-size); line-height: 1; color: var(--blue); font-variant-numeric: tabular-nums; }
+.step-title { font-family: "Space Mono", monospace; text-transform: uppercase; letter-spacing: .14em; font-size: .8125rem; font-weight: 700; margin: 0; }
+
+label.lbl, .lbl { display: block; font-family: "Space Mono", monospace; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.field { min-width: 0; }
+.input { width: 100%; min-height: 48px; padding: 10px 14px; background: var(--field); border: 1px solid var(--line); border-radius: 0; font-size: 1rem; transition: box-shadow .15s, border-color .15s; }
+.input::placeholder { color: var(--muted); opacity: 1; }
+.input:hover { border-color: var(--blue); }
+.input:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.input[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
+textarea.input { min-height: 96px; resize: vertical; }
+.err { margin: 6px 0 0; color: var(--danger); font-size: .875rem; font-weight: 500; display: flex; gap: 6px; align-items: flex-start; }
+.err svg { flex: none; width: 16px; height: 16px; margin-top: 3px; }
+.hint { margin: 6px 0 0; font-size: .875rem; color: var(--muted); }
+
+/* Bascule segmentée (unique, réutilisée) */
+.seg { display: inline-flex; max-width: 100%; border: 1px solid var(--line); margin: 0 0 14px; padding: 0; min-width: 0; }
+.seg legend { padding: 0; }
+.seg label { position: relative; display: block; min-width: 0; }
+.seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.seg span { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 44px; padding: 8px 16px; font-family: "Space Mono", monospace; font-size: .8125rem; letter-spacing: .04em; cursor: pointer; transition: background-color .15s, color .15s; }
+.seg label + label span { border-left: 1px solid var(--line); }
+.seg input:hover + span { background: var(--paper-2); }
+.seg input:checked + span { background: var(--ink); color: var(--paper); font-weight: 700; }
+.seg input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; position: relative; z-index: 1; }
+.seg-full { display: flex; }
+.seg-full label { flex: 1; }
+
+/* Combobox */
+.combo { position: relative; }
+.combo .input { padding-right: 44px; }
+.combo-icon { position: absolute; right: 14px; top: 14px; width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
+.listbox { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 0; list-style: none; background: var(--field); border: 1px solid var(--line); max-height: 320px; overflow-y: auto; box-shadow: 0 8px 24px rgba(18,11,8,.16); }
+.opt { min-height: 52px; padding: 8px 14px; cursor: pointer; display: flex; flex-direction: column; justify-content: center; border-bottom: 1px solid var(--line-soft); }
+.opt:last-child { border-bottom: 0; }
+.opt .n { font-weight: 600; }
+.opt .s { font-size: .8125rem; color: var(--muted); }
+.opt mark { background: transparent; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.opt:hover { background: var(--paper-2); }
+.opt[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.opt[aria-selected="true"] .s { color: inherit; opacity: .85; }
+.opt[aria-selected="true"] mark { color: inherit; }
+.empty-res { padding: 14px; color: var(--muted); font-size: .9375rem; }
+.picked { margin: 8px 0 0; font-size: .9375rem; display: flex; gap: 8px; align-items: flex-start; }
+.picked svg { flex: none; width: 18px; height: 18px; margin-top: 3px; color: var(--ok); }
+.picked b { font-weight: 600; }
+
+/* Période */
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.reco { font-family: "Space Mono", monospace; font-size: .75rem; color: var(--blue); letter-spacing: .04em; margin-left: 6px; }
+
+/* Options */
+.opts { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.opts-btn { width: 100%; min-height: 56px; background: transparent; border: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; cursor: pointer; text-align: left; }
+.opts-btn:hover .opts-t { color: var(--blue); }
+.opts-t { font-family: "Space Mono", monospace; text-transform: uppercase; letter-spacing: .14em; font-size: .8125rem; font-weight: 700; }
+.opts-s { display: block; font-size: .875rem; color: var(--muted); font-family: "Inter", sans-serif; text-transform: none; letter-spacing: 0; font-weight: 400; margin-top: 2px; }
+.chev { width: 20px; height: 20px; flex: none; transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+.opts-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.opts-body { display: grid; gap: 18px; padding: 6px 0 22px; }
+.colors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.color-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.color-row input[type=color] { width: 44px; height: 44px; padding: 2px; background: var(--field); border: 1px solid var(--line); cursor: pointer; flex: none; }
+.color-row span { font-family: "Space Mono", monospace; font-size: .8125rem; }
+
+/* Boutons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 10px 20px; border: 1px solid var(--line); background: transparent; color: var(--ink); text-decoration: none; cursor: pointer; font-family: "Space Mono", monospace; font-size: .8125rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; transition: background-color .15s, color .15s, border-color .15s, transform .1s; }
+.btn:hover { background: var(--ink); color: var(--paper); }
+.btn:active { transform: translateY(1px); }
+.btn svg { width: 20px; height: 20px; flex: none; }
+.btn-solid { background: var(--ink); color: var(--paper); }
+.btn-solid:hover { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+.btn-cta { background: var(--blue); border-color: var(--blue); color: var(--on-blue); min-height: 56px; width: 100%; flex-direction: column; gap: 2px; padding: 8px 20px; }
+.btn-cta .row { display: inline-flex; align-items: center; gap: 10px; font-size: .9375rem; }
+.btn-cta small { font-size: .75rem; font-weight: 400; letter-spacing: .04em; text-transform: none; opacity: .95; font-family: "Space Mono", monospace; }
+.btn-cta:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.btn[disabled], .btn[aria-disabled="true"] { opacity: .6; cursor: progress; }
+.action .btn-solid { width: 100%; min-height: 56px; }
+
+/* Panneau résultat */
+.result { min-width: 0; }
+.panel { border: 1px solid var(--line); background: var(--paper-2); padding: 20px; display: grid; gap: 14px; }
+.panel h2 { margin: 0; font-family: "Fraunces", Georgia, serif; font-weight: 500; font-size: 1.5rem; line-height: 1.15; letter-spacing: -0.01em; }
+.panel h2 em { color: var(--blue); }
+.panel h2:focus { outline: none; }
+.panel h2:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.panel .ph { color: var(--muted); margin: 0; font-size: .9375rem; }
+.ph-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: .9375rem; color: var(--muted); }
+.ph-list li { display: flex; gap: 10px; }
+.ph-list b { font-family: "Space Mono", monospace; color: var(--blue); font-weight: 400; }
+.url { width: 100%; min-height: 48px; padding: 10px 12px; background: var(--field); border: 1px solid var(--line); font-family: "Space Mono", monospace; font-size: .75rem; text-overflow: ellipsis; }
+.alt { display: flex; flex-wrap: wrap; gap: 4px 4px; align-items: center; font-size: .875rem; color: var(--muted); }
+.alt a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 10px; color: var(--blue); font-weight: 600; text-underline-offset: 4px; }
+.alt a:hover { text-decoration-thickness: 2px; }
+.tert { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line-soft); padding-top: 14px; }
+.btn-tert { border-color: var(--line-soft); font-weight: 400; min-height: 44px; padding: 8px 14px; }
+.test-out { margin: 0; font-size: .9375rem; min-height: 1.5em; }
+.test-out.ok b { color: var(--ok); }
+.copied-live { color: var(--ok); }
+
+/* Mode d'emploi + FAQ */
+.sec { border-top: 1px solid var(--line); padding: 36px 0; }
+.sec h2 { font-family: "Fraunces", Georgia, serif; font-weight: 500; font-size: clamp(1.5rem, 5vw, 2.125rem); letter-spacing: -0.015em; margin: 0 0 20px; }
+.sec h2 em { color: var(--blue); }
+.how { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: s; }
+.how li { counter-increment: s; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--line-soft); }
+.how li::before { content: counter(s, decimal-leading-zero); font-family: "Space Mono", monospace; color: var(--blue); font-size: .875rem; padding-top: 3px; }
+.how b { display: block; font-weight: 600; }
+.how span { color: var(--muted); }
+.faq details { border-bottom: 1px solid var(--line-soft); }
+.faq summary { list-style: none; cursor: pointer; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-weight: 600; padding: 8px 0; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: ""; flex: none; width: 12px; height: 12px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-2px, -2px); transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+.faq details[open] summary::after { transform: rotate(-135deg); }
+.faq summary:hover { color: var(--blue); }
+.faq p { margin: 0 0 16px; max-width: 65ch; color: var(--muted); }
+
+footer { border-top: 1px solid var(--line); padding: 24px 0 32px; font-size: .8125rem; color: var(--muted); font-family: "Space Mono", monospace; }
+
+/* Chrome de maquette */
+.mock { position: fixed; right: 10px; bottom: 10px; z-index: 200; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0; max-width: calc(100vw - 20px); font-family: "Space Mono", monospace; font-size: 11px; background: #120B08; color: #F6F4EF; border: 1px solid #F6F4EF; opacity: .92; }
+.mock span { padding: 4px 8px; color: #C9C2BA; }
+.mock button { background: transparent; border: 0; border-left: 1px solid #5a4d46; color: #F6F4EF; padding: 6px 9px; min-height: 28px; cursor: pointer; font: inherit; }
+.mock button[aria-pressed="true"] { background: #009DE0; color: #120B08; font-weight: 700; }
+.mock button:hover { background: #2a1d17; }
+.mock button[aria-pressed="true"]:hover { background: #009DE0; }
+.mock :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+/* Mobile : le résultat se glisse sous le bouton */
+@media (max-width: 959px) {
+  .result[data-state="vide"], .result[data-state="erreur"] { display: none; }
+}
+@media (min-width: 640px) {
+  :root { --step-size: 2.25rem; }
+  .wrap { padding-inline: 32px; }
+  .hero { padding: 36px 0 28px; }
+  .colors { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 960px) {
+  :root { --step-size: 2.75rem; }
+  .hero { padding: 32px 0 28px; }
+  .hero .wrap { grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 48px; row-gap: 12px; }
+  .hero .wrap > * { grid-column: 1; }
+  .blocks { display: grid; grid-column: 2 !important; grid-row: 1 / span 3; grid-template-columns: 44px 44px; grid-auto-rows: 44px; gap: 0; align-self: end; }
+  .blocks i:nth-child(1) { background: var(--blue-big); }
+  .blocks i:nth-child(2) { border: 1px solid var(--line); }
+  .blocks i:nth-child(3) { background: var(--ink); }
+  .blocks i:nth-child(4) { background: var(--line-soft); }
+  .tool { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-areas: "steps result" "action result"; grid-template-rows: auto 1fr; column-gap: 56px; row-gap: 24px; }
+  .steps { grid-area: steps; }
+  .action { grid-area: action; }
+  .result { grid-area: result; align-self: start; position: sticky; top: 20px; }
+  .action .btn-solid { width: auto; min-width: 280px; }
+  body { padding-bottom: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .result[data-state="pret"] .panel > * { animation: rise .35s cubic-bezier(.2,.8,.2,1) both; }
+  .result[data-state="pret"] .panel > *:nth-child(2) { animation-delay: .04s; }
+  .result[data-state="pret"] .panel > *:nth-child(3) { animation-delay: .08s; }
+  .result[data-state="pret"] .panel > *:nth-child(4) { animation-delay: .12s; }
+  .result[data-state="pret"] .panel > *:nth-child(5) { animation-delay: .16s; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#outil">Aller au contenu</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><i aria-hidden="true"></i>Celcat → ICS</a>
+    <button class="theme-btn" id="theme" type="button" aria-label="Passer au thème sombre">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <h1>Ton emploi du temps Celcat <em>dans ton agenda</em></h1>
+    <p>Choisis ton groupe, copie le lien : ton planning se met à jour tout seul dans Google Agenda, Apple Calendrier ou Outlook.</p>
+    <p class="legal">Projet étudiant gratuit et non officiel, sans lien avec l'université ni l'éditeur de Celcat.</p>
+    <div class="blocks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  </div>
+</div>
+
+<main id="outil" class="wrap" tabindex="-1" style="outline:none">
+  <form class="tool" id="form" novalidate>
+    <div class="steps">
+      <!-- 01 -->
+      <section class="step" aria-labelledby="s1t">
+        <div class="step-head"><span class="step-num" aria-hidden="true">01</span><h2 class="step-title" id="s1t">Ton groupe</h2></div>
+
+        <fieldset class="seg" id="seg-source" style="margin-inline:0">
+          <legend class="sr-only">Comment trouver ton emploi du temps</legend>
+          <label><input type="radio" name="source" value="search" checked><span>Recherche</span></label>
+          <label><input type="radio" name="source" value="link"><span>Lien Celcat</span></label>
+        </fieldset>
+
+        <div class="field" id="pane-search">
+          <label class="lbl" for="q">Groupe, salle ou matière</label>
+          <div class="combo">
+            <input class="input" id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lb" aria-describedby="q-hint q-err" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ex. OSIA, A22, Informatique…" enterkeyhint="search">
+            <svg class="combo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <div id="pop" hidden>
+              <ul class="listbox" id="lb" role="listbox" aria-label="Résultats de recherche"></ul>
+              <div class="listbox empty-res" id="nores" hidden role="status"></div>
+            </div>
+          </div>
+          <p class="hint" id="q-hint">Tape quelques lettres puis choisis dans la liste.</p>
+          <p class="picked" id="picked" hidden aria-live="polite"></p>
+          <p class="err" id="q-err" hidden role="alert"></p>
+        </div>
+
+        <div class="field" id="pane-link" hidden>
+          <label class="lbl" for="celurl">Lien copié depuis Celcat</label>
+          <textarea class="input" id="celurl" rows="3" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://celcat.u-bordeaux.fr/calendar/…" aria-describedby="l-hint l-err"></textarea>
+          <p class="hint" id="l-hint">Colle l'adresse de ta page Celcat : l'instance est détectée toute seule.</p>
+          <p class="err" id="l-err" hidden role="alert"></p>
+        </div>
+      </section>
+
+      <!-- 02 -->
+      <section class="step" aria-labelledby="s2t">
+        <div class="step-head"><span class="step-num" aria-hidden="true">02</span><h2 class="step-title" id="s2t">Période</h2></div>
+
+        <fieldset class="seg" id="seg-period" style="margin-inline:0">
+          <legend class="sr-only">Type de période</legend>
+          <label><input type="radio" name="period" value="rolling" checked><span>Glissante</span></label>
+          <label><input type="radio" name="period" value="fixed"><span>Dates fixes</span></label>
+        </fieldset>
+        <span class="reco" id="reco">Recommandé</span>
+
+        <div id="p-rolling">
+          <div class="row2">
+            <div class="field"><label class="lbl" for="past">Jours passés</label><input class="input mono" id="past" type="number" inputmode="numeric" min="0" max="365" value="14"></div>
+            <div class="field"><label class="lbl" for="fut">Jours à venir</label><input class="input mono" id="fut" type="number" inputmode="numeric" min="1" max="365" value="120"></div>
+          </div>
+          <p class="hint">La fenêtre suit la date du jour : rien à refaire en cours d'année.</p>
+        </div>
+        <div id="p-fixed" hidden>
+          <div class="row2">
+            <div class="field"><label class="lbl" for="d1">Du</label><input class="input mono" id="d1" type="date" value="2026-09-01" aria-describedby="p-err"></div>
+            <div class="field"><label class="lbl" for="d2">Au</label><input class="input mono" id="d2" type="date" value="2027-06-30" aria-describedby="p-err"></div>
+          </div>
+          <p class="err" id="p-err" hidden role="alert"></p>
+        </div>
+      </section>
+
+      <!-- Options -->
+      <section class="opts">
+        <button class="opts-btn" type="button" id="opts-btn" aria-expanded="false" aria-controls="opts-body">
+          <span class="opts-t">Options<span class="opts-s">Nom, couleurs, instance Celcat, cookie</span></span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="opts-body" id="opts-body" hidden>
+          <div class="field">
+            <label class="lbl" for="name">Nom du calendrier</label>
+            <input class="input" id="name" type="text" placeholder="Par défaut : le nom du groupe" autocomplete="off">
+          </div>
+          <div>
+            <fieldset class="seg" id="seg-colors" style="margin-inline:0">
+              <legend class="sr-only">Couleurs par type de cours</legend>
+              <label><input type="radio" name="colors" value="def" checked><span>Couleurs par défaut</span></label>
+              <label><input type="radio" name="colors" value="custom"><span>Personnalisées</span></label>
+            </fieldset>
+            <div class="colors" id="colors" hidden>
+              <label class="color-row"><input type="color" value="#009DE0" aria-label="Couleur des CM"><span>CM</span></label>
+              <label class="color-row"><input type="color" value="#2E7D4F" aria-label="Couleur des TD"><span>TD</span></label>
+              <label class="color-row"><input type="color" value="#C2571A" aria-label="Couleur des TP"><span>TP</span></label>
+              <label class="color-row"><input type="color" value="#B3261E" aria-label="Couleur des examens"><span>Examen</span></label>
+            </div>
+          </div>
+          <div class="field">
+            <label class="lbl" for="inst">URL de l'instance Celcat</label>
+            <input class="input mono" id="inst" type="url" value="https://celcat.u-bordeaux.fr/calendar" autocomplete="off" spellcheck="false" style="font-size:.875rem">
+          </div>
+          <div class="field">
+            <label class="lbl" for="cookie">Cookie de session (rare)</label>
+            <input class="input mono" id="cookie" type="text" autocomplete="off" spellcheck="false" placeholder="Seulement si ton Celcat l'exige" style="font-size:.875rem">
+            <p class="hint">Reste dans le lien généré : ne le partage pas.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="action">
+      <button class="btn btn-solid" type="submit" id="gen">Générer mon lien
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+
+    <section class="result" id="result" data-state="vide" aria-live="polite">
+      <div class="panel" id="panel-empty">
+        <h2>Ton lien <em>apparaîtra ici</em></h2>
+        <ul class="ph-list">
+          <li><b>1</b>Un lien d'abonnement ICS</li>
+          <li><b>2</b>Un bouton pour l'ajouter à ton agenda</li>
+          <li><b>3</b>Un test pour compter tes cours</li>
+        </ul>
+      </div>
+      <div class="panel" id="panel-ready" hidden>
+        <h2 id="rh" tabindex="-1">Ton lien est <em>prêt</em></h2>
+        <a class="btn btn-cta" id="cta" href="#" target="_blank" rel="noopener">
+          <span class="row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="4" y="5" width="16" height="15"/><path d="M4 10h16M9 3v4M15 3v4M12 13v4M10 15h4"/></svg>Ajouter à mon agenda</span>
+          <small id="cta-sub">dans Google Agenda</small>
+        </a>
+        <div class="alt" id="alt"><span>Ou avec</span></div>
+        <div>
+          <label class="lbl" for="url">Lien d'abonnement (ICS)</label>
+          <input class="url" id="url" type="text" readonly>
+        </div>
+        <button class="btn" type="button" id="copy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="9" y="9" width="11" height="11"/><path d="M5 15V4h11"/></svg><span id="copy-t">Copier le lien</span>
+        </button>
+        <div class="tert">
+          <button class="btn btn-tert" type="button" id="test">Tester le lien</button>
+          <a class="btn btn-tert" id="open" href="#" target="_blank" rel="noopener">Ouvrir le .ics</a>
+        </div>
+        <p class="test-out" id="test-out" role="status"></p>
+      </div>
+    </section>
+  </form>
+
+  <section class="sec" aria-labelledby="how-t">
+    <h2 id="how-t">Mode d'emploi <em>en 3 étapes</em></h2>
+    <ol class="how">
+      <li><div><b>Trouve ton groupe</b><span>Tape le nom de ton groupe, d'une salle ou d'une matière, puis choisis-le dans la liste.</span></div></li>
+      <li><div><b>Génère ton lien</b><span>Garde la période glissante : ton agenda couvre les semaines passées et à venir.</span></div></li>
+      <li><div><b>Abonne-toi</b><span>« Ajouter à mon agenda » ouvre l'application de ton téléphone. Les mises à jour arrivent ensuite toutes seules.</span></div></li>
+    </ol>
+  </section>
+
+  <section class="sec" aria-labelledby="faq-t">
+    <h2 id="faq-t">Questions <em>fréquentes</em></h2>
+    <div class="faq">
+      <details><summary>Faut-il un compte ou un mot de passe ?</summary><p>Non. Aucun identifiant universitaire n'est demandé : le service lit uniquement l'emploi du temps public, comme ton navigateur le fait sur Celcat.</p></details>
+      <details><summary>À quelle fréquence le calendrier est-il mis à jour ?</summary><p>Les données sont relues sur Celcat dès qu'elles ont plus de 5 minutes. Ensuite, le rythme dépend de ton application : environ toutes les heures pour Apple et Outlook, jusqu'à une journée pour Google Agenda.</p></details>
+      <details><summary>Est-ce compatible avec d'autres universités ?</summary><p>Oui, avec toute instance Celcat Calendar publique. Colle un lien de ton Celcat dans l'onglet « Lien Celcat » : l'adresse de l'instance est détectée automatiquement.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Projet étudiant non officiel, sans lien avec l'université ni l'éditeur de Celcat. Vérifie les examens sur la source officielle.</div>
+</footer>
+
+<div class="mock" role="group" aria-label="Chrome de maquette : état de l'interface">
+  <span>État :</span>
+  <button type="button" data-etat="vide" aria-pressed="true">Vide</button>
+  <button type="button" data-etat="recherche" aria-pressed="false">Recherche ouverte</button>
+  <button type="button" data-etat="pret" aria-pressed="false">Lien prêt</button>
+  <button type="button" data-etat="erreur" aria-pressed="false">Erreur</button>
+</div>
+
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var params = new URLSearchParams(location.search);
+
+  var DATA = [
+    { n: 'CMI OSIA301A', s: 'Commun 1 et 2-3 cycles', k: 'Groupe' },
+    { n: 'CMI OSIA301A11', s: 'Sous-groupe TD 1.1', k: 'Groupe' },
+    { n: 'CMI OSIA401A', s: 'Commun 4e année', k: 'Groupe' },
+    { n: 'M1 CMI OSIA', s: 'Parcours Master 1', k: 'Groupe' },
+    { n: 'L3 Informatique groupe A1', s: 'Licence 3 · TD', k: 'Groupe' },
+    { n: 'Salle A22/101', s: 'Bâtiment A22 · 40 places', k: 'Salle' },
+    { n: 'HAI501I Programmation fonctionnelle', s: 'Matière · Master 1', k: 'Matière' }
+  ];
+  var norm = function (s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
+  var esc = function (s) { return s.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+
+  var q = $('#q'), lb = $('#lb'), pop = $('#pop'), nores = $('#nores');
+  var picked = null, active = -1, shown = [], pinned = false;
+  var ICON_ERR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>';
+
+  /* ---- Thème ---- */
+  function setTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    $('#theme').setAttribute('aria-label', t === 'sombre' ? 'Passer au thème clair' : 'Passer au thème sombre');
+  }
+  $('#theme').addEventListener('click', function () {
+    setTheme(document.documentElement.getAttribute('data-theme') === 'sombre' ? 'clair' : 'sombre');
+  });
+  setTheme(params.get('theme') === 'sombre' ? 'sombre' : 'clair');
+
+  /* ---- Combobox ---- */
+  function highlight(name, term) {
+    var i = norm(name).indexOf(term);
+    if (i < 0 || !term) return esc(name);
+    return esc(name.slice(0, i)) + '<mark>' + esc(name.slice(i, i + term.length)) + '</mark>' + esc(name.slice(i + term.length));
+  }
+  function render() {
+    var term = norm(q.value.trim());
+    shown = term ? DATA.filter(function (d) { return norm(d.n + ' ' + d.s + ' ' + d.k).indexOf(term) > -1; }) : [];
+    lb.innerHTML = shown.map(function (d, i) {
+      return '<li class="opt" role="option" id="o' + i + '" aria-selected="false" data-i="' + i + '"><span class="n">' + highlight(d.n, term) + '</span><span class="s">' + esc(d.k + ' · ' + d.s) + '</span></li>';
+    }).join('');
+    lb.hidden = !shown.length;
+    nores.hidden = !(term && !shown.length);
+    if (term && !shown.length) nores.textContent = 'Aucun résultat pour « ' + q.value.trim() + ' ». Essaie un autre nom.';
+    active = shown.length ? 0 : -1;
+    setActive(active);
+    var open = !!term;
+    pop.hidden = !open;
+    q.setAttribute('aria-expanded', String(open && shown.length > 0));
+    if (!open) q.removeAttribute('aria-activedescendant');
+  }
+  function setActive(i) {
+    active = i;
+    [].forEach.call(lb.children, function (el, j) { el.setAttribute('aria-selected', String(j === i)); });
+    if (i >= 0 && lb.children[i]) {
+      q.setAttribute('aria-activedescendant', 'o' + i);
+      lb.children[i].scrollIntoView({ block: 'nearest' });
+    } else q.removeAttribute('aria-activedescendant');
+  }
+  function closeList() {
+    pop.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant');
+  }
+  function choose(i) {
+    var d = shown[i]; if (!d) return;
+    picked = d; q.value = d.n; closeList(); clearErr('q');
+    var p = $('#picked');
+    p.hidden = false;
+    p.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Sélectionné : <b>' + esc(d.n) + '</b> · ' + esc(d.s) + '</span>';
+    $('#q-hint').hidden = true;
+  }
+  function unpick() { picked = null; $('#picked').hidden = true; $('#picked').innerHTML = ''; $('#q-hint').hidden = false; }
+  q.addEventListener('input', function () { pinned = false; if (picked) unpick(); render(); });
+  q.addEventListener('focus', function () { if (q.value.trim() && !picked) render(); });
+  q.addEventListener('keydown', function (e) {
+    pinned = false;
+    var open = !pop.hidden && shown.length;
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) render(); else setActive((active + 1) % shown.length); }
+    else if (e.key === 'ArrowUp' && open) { e.preventDefault(); setActive((active - 1 + shown.length) % shown.length); }
+    else if (e.key === 'Home' && open) { e.preventDefault(); setActive(0); }
+    else if (e.key === 'End' && open) { e.preventDefault(); setActive(shown.length - 1); }
+    else if (e.key === 'Enter' && open) { e.preventDefault(); choose(active); }
+    else if (e.key === 'Escape' && !pop.hidden) { e.preventDefault(); closeList(); }
+  });
+  lb.addEventListener('mousedown', function (e) { var li = e.target.closest('.opt'); if (li) { e.preventDefault(); choose(+li.dataset.i); } });
+  lb.addEventListener('mousemove', function (e) { var li = e.target.closest('.opt'); if (li && +li.dataset.i !== active) setActive(+li.dataset.i); });
+  q.addEventListener('blur', function () { if (!pinned) closeList(); });
+
+  /* ---- Bascules ---- */
+  function radio(name) { var c = document.querySelector('input[name=' + name + ']:checked'); return c ? c.value : null; }
+  function setRadio(name, v) { var r = document.querySelector('input[name=' + name + '][value=' + v + ']'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+  document.addEventListener('change', function (e) {
+    var n = e.target.name;
+    if (n === 'source') { var s = e.target.value === 'search'; $('#pane-search').hidden = !s; $('#pane-link').hidden = s; }
+    if (n === 'period') { var r = e.target.value === 'rolling'; $('#p-rolling').hidden = !r; $('#p-fixed').hidden = r; $('#reco').hidden = !r; }
+    if (n === 'colors') { $('#colors').hidden = e.target.value !== 'custom'; }
+  });
+
+  /* ---- Options ---- */
+  function setOpts(open) { $('#opts-btn').setAttribute('aria-expanded', String(open)); $('#opts-body').hidden = !open; }
+  $('#opts-btn').addEventListener('click', function () { setOpts($('#opts-btn').getAttribute('aria-expanded') !== 'true'); });
+
+  /* ---- Erreurs ---- */
+  function showErr(id, msg, input) {
+    var el = $('#' + id + '-err'); el.hidden = false; el.innerHTML = ICON_ERR + '<span>' + esc(msg) + '</span>';
+    if (input) input.setAttribute('aria-invalid', 'true');
+  }
+  function clearErr(id) {
+    var el = $('#' + id + '-err'); if (el) { el.hidden = true; el.innerHTML = ''; }
+    var inp = id === 'q' ? q : id === 'l' ? $('#celurl') : null; if (inp) inp.removeAttribute('aria-invalid');
+  }
+
+  /* ---- Appareil ---- */
+  function device() {
+    var f = params.get('appareil'); if (f) return f;
+    var ua = navigator.userAgent;
+    if (/iPhone|iPad|iPod|Macintosh/.test(ua) && (/iPhone|iPad|iPod/.test(ua) || navigator.maxTouchPoints > 1 || /Macintosh/.test(ua))) return 'ios';
+    return 'android';
+  }
+  var CAL = { google: 'Google Agenda', apple: 'Apple Calendrier', outlook: 'Outlook' };
+
+  /* ---- Génération ---- */
+  var feed = '';
+  function build() {
+    var id, type = 'groupe';
+    if (radio('source') === 'search') id = picked.n; else id = 'lien-celcat';
+    var past = radio('period') === 'rolling' ? 'past=' + ($('#past').value || 14) + '&future=' + ($('#fut').value || 120) : 'from=' + $('#d1').value + '&to=' + $('#d2').value;
+    return 'https://celcat.ethanfacca.fr/api/calendar.ics?id=' + encodeURIComponent(id) + '&' + past;
+  }
+  function links(url) {
+    var web = url.replace(/^https:/, 'webcal:');
+    var nm = encodeURIComponent($('#name').value || (picked ? picked.n : 'Emploi du temps'));
+    return {
+      google: 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(web),
+      apple: web,
+      outlook: 'https://outlook.live.com/calendar/0/addfromweb?url=' + encodeURIComponent(url) + '&name=' + nm
+    };
+  }
+  function validate() {
+    var ok = true;
+    clearErr('q'); clearErr('l'); clearErr('p');
+    if (radio('source') === 'search') {
+      if (!picked) { showErr('q', 'Choisis un groupe dans la liste pour générer ton lien.', q); ok = false; }
+    } else if (!/^https?:\/\/\S+$/.test($('#celurl').value.trim())) {
+      showErr('l', 'Colle une adresse complète commençant par https://', $('#celurl')); ok = false;
+    }
+    if (radio('period') === 'fixed' && $('#d2').value < $('#d1').value) { showErr('p', 'La date de fin doit suivre la date de début.'); ok = false; }
+    return ok;
+  }
+  function setResult(state) {
+    $('#result').dataset.state = state;
+    $('#panel-empty').hidden = state === 'pret';
+    $('#panel-ready').hidden = state !== 'pret';
+  }
+  function generate(scroll) {
+    if (!validate()) {
+      setResult('vide');
+      var first = document.querySelector('[aria-invalid="true"]') || $('#p-err'); if (first && first.focus && scroll) first.focus({ preventScroll: false });
+      return false;
+    }
+    feed = build();
+    var L = links(feed), dev = device(), prim = dev === 'ios' ? 'apple' : 'google';
+    $('#url').value = feed;
+    $('#cta').href = L[prim]; $('#cta-sub').textContent = 'dans ' + CAL[prim];
+    $('#alt').innerHTML = '<span>Ou avec</span>' + ['google', 'apple', 'outlook'].filter(function (k) { return k !== prim; }).map(function (k) { return '<a href="' + L[k] + '" target="_blank" rel="noopener">' + CAL[k] + '</a>'; }).join('');
+    $('#open').href = feed;
+    $('#test-out').textContent = ''; $('#test-out').className = 'test-out';
+    $('#copy-t').textContent = 'Copier le lien';
+    setResult('pret');
+    if (scroll) {
+      var h = $('#rh');
+      h.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      h.focus({ preventScroll: true });
+    }
+    return true;
+  }
+  $('#form').addEventListener('submit', function (e) { e.preventDefault(); generate(true); });
+
+  /* ---- Copier / Tester ---- */
+  $('#copy').addEventListener('click', function () {
+    var done = function () { $('#copy-t').textContent = 'Lien copié'; setTimeout(function () { $('#copy-t').textContent = 'Copier le lien'; }, 2000); };
+    if (navigator.clipboard) navigator.clipboard.writeText(feed).then(done, function () { $('#url').select(); done(); });
+    else { $('#url').select(); document.execCommand('copy'); done(); }
+  });
+  function runTest() {
+    var b = $('#test'), o = $('#test-out');
+    b.disabled = true; b.textContent = 'Test en cours…'; o.className = 'test-out'; o.textContent = '';
+    setTimeout(function () {
+      b.disabled = false; b.textContent = 'Tester le lien';
+      o.className = 'test-out ok';
+      o.innerHTML = '<b>100 cours trouvés</b> · prochain cours : lundi 14 décembre à 09:30';
+    }, reduce ? 0 : 700);
+  }
+  $('#test').addEventListener('click', runTest);
+
+  /* ---- États de maquette ---- */
+  function reset() {
+    setRadio('source', 'search'); setRadio('period', 'rolling'); setRadio('colors', 'def');
+    q.value = ''; unpick(); closeList(); lb.innerHTML = '';
+    clearErr('q'); clearErr('l'); clearErr('p'); setOpts(false); setResult('vide');
+    $('#celurl').value = '';
+  }
+  function setState(s) {
+    reset();
+    if (s === 'recherche') {
+      q.value = 'osia'; pinned = true; render();
+      q.focus({ preventScroll: true });
+    } else if (s === 'pret') {
+      q.value = 'osia'; render(); choose(0); generate(false); runTest();
+    } else if (s === 'erreur') {
+      generate(false);
+    }
+    [].forEach.call(document.querySelectorAll('.mock button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.etat === s)); });
+  }
+  document.querySelector('.mock').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (b) setState(b.dataset.etat);
+  });
+  var e0 = params.get('etat');
+  setState(['vide', 'recherche', 'pret', 'erreur'].indexOf(e0) > -1 ? e0 : 'vide');
+})();
+</script>
+</body>
+</html>

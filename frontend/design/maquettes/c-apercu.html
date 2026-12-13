@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Celcat → ICS · Aperçu de l'agenda (maquette C)</title>
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400;1,9..144,600&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F6F4EF; --surface:#FBFAF7; --ink:#3B1C13; --mist:#6E655F;
+  --line:rgb(59 28 19 / .16); --line-soft:rgb(59 28 19 / .08);
+  --accent:#006FA6; --accent-fg:#fff; --focus:#006FA6; --danger:#B3261E;
+  --ghost:#E4E0D8; --ghost-line:rgb(59 28 19 / .22);
+  --hh:56px; --gut:46px; --head:48px;
+  --c-CM:#1F6F9F; --c-TD:#E8A33D; --c-TP:#6DBE8C; --c-EX:#C8402E;
+  --c-CM-fg:#fff; --c-TD-fg:#3B1C13; --c-TP-fg:#3B1C13; --c-EX-fg:#fff;
+  --bar-h:0px;
+  color-scheme:light;
+}
+[data-theme="sombre"]{
+  --paper:#120B08; --surface:#1A110D; --ink:#F6F4EF; --mist:#A39D97;
+  --line:rgb(246 244 239 / .18); --line-soft:rgb(246 244 239 / .09);
+  --accent:#009DE0; --accent-fg:#120B08; --focus:#2DB6F2; --danger:#FF8A80;
+  --ghost:#2A201B; --ghost-line:rgb(246 244 239 / .2);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scrollbar-color:var(--mist) var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.55 Inter,system-ui,sans-serif;min-height:100svh;overflow-wrap:break-word}
+::selection{background:var(--accent);color:var(--accent-fg)}
+input,button,textarea{font:inherit;color:inherit;caret-color:var(--accent)}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.mono{font-family:"Space Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:8px;top:-60px;z-index:100;background:var(--ink);color:var(--paper);padding:12px 16px;text-decoration:none}
+.skip:focus{top:8px}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:square;stroke-linejoin:miter}
+
+/* ---------- En-tête ---------- */
+.strip{border-bottom:1px solid var(--line);font-size:11.5px;line-height:1.4;color:var(--mist);padding:7px 16px;text-align:center}
+.strip{font-family:"Space Mono",monospace}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;height:56px;padding:0 16px;border-bottom:1px solid var(--line)}
+.brand{font:italic 600 22px/1 Fraunces,Georgia,serif;letter-spacing:-.01em;text-decoration:none;color:var(--ink)}
+.brand b{font-style:normal;font-weight:400;color:var(--accent);padding:0 .15em}
+.themebtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;padding:0 12px;background:none;border:1px solid var(--line);font:400 11px/1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.12em}
+.themebtn:hover{border-color:var(--ink)}
+.themebtn:active{background:var(--line-soft)}
+.themebtn .moon{display:none}
+[data-theme="sombre"] .themebtn .moon{display:block}
+[data-theme="sombre"] .themebtn .sun{display:none}
+.themebtn span{display:none}
+
+/* ---------- Outil : deux zones ---------- */
+.tool{display:grid;grid-template-columns:1fr;max-width:1680px;margin:0 auto}
+.pa,.pb{padding:20px 16px}
+.pa{padding-bottom:12px}
+h1{font:600 clamp(28px,7.4vw,34px)/1.08 Fraunces,Georgia,serif;letter-spacing:-.015em;margin:0 0 8px;text-wrap:balance}
+h1 em{font-weight:400}
+.lede{margin:0 0 20px;color:var(--mist);font-size:15px;max-width:44ch}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tab{flex:1;min-height:44px;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;font:400 11px/1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mist)}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:700}
+label.lbl,.legend{display:block;font:700 11px/1.3 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.12em;margin-bottom:6px;padding:0}
+.field{position:relative}
+.inp{display:block;width:100%;min-height:48px;padding:10px 12px;background:var(--surface);border:1px solid var(--mist);border-radius:0;font-size:16px;color:var(--ink)}
+.inp::placeholder{color:var(--mist);opacity:1}
+.inp:hover{border-color:var(--ink)}
+.inp:focus-visible{outline:2px solid var(--focus);outline-offset:1px;border-color:var(--focus)}
+.inp[aria-invalid="true"]{border-color:var(--danger);border-width:2px;padding:9px 11px}
+.sw{position:relative}
+.sw .inp{padding-left:42px;padding-right:44px}
+.sw svg.i{position:absolute;left:12px;top:14px;color:var(--mist);pointer-events:none}
+.clear{position:absolute;right:0;top:0;width:48px;height:48px;background:none;border:0;display:none;align-items:center;justify-content:center;color:var(--mist)}
+.clear:hover{color:var(--ink)}
+.clear.on{display:flex}
+.help{margin:6px 0 0;font-size:13px;color:var(--mist);min-height:20px}
+.err{margin:8px 0 0;font-size:14px;color:var(--danger);display:none}
+.err.on{display:block}
+.err::before{content:"Erreur · ";font:700 11px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.1em}
+.errlink{background:none;border:0;padding:0;margin-left:4px;color:var(--accent);text-decoration:underline;text-underline-offset:3px;font-size:inherit;cursor:pointer;min-height:24px}
+.list{position:absolute;z-index:30;left:0;right:0;top:100%;margin:2px 0 0;padding:0;list-style:none;background:var(--surface);border:1px solid var(--ink);max-height:min(320px,50svh);overflow:auto;box-shadow:0 10px 24px -12px rgb(18 11 8 / .45)}
+.list[hidden]{display:none}
+.opt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-height:52px;padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--line-soft)}
+.opt:last-child{border-bottom:0}
+.opt .n{font-weight:600;font-size:15px}
+.opt .s{display:block;font-size:13px;color:var(--mist);font-weight:400}
+.opt .k{font:400 10px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--mist);white-space:nowrap}
+.opt:hover{background:var(--line-soft)}
+.opt[aria-selected="true"]{background:var(--accent);color:var(--accent-fg)}
+.opt[aria-selected="true"] .s,.opt[aria-selected="true"] .k{color:inherit}
+.opt mark{background:none;color:inherit;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+
+/* ---------- Période & options ---------- */
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--mist)}
+.seg label{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:6px 8px;font-size:14px;cursor:pointer}
+.seg label+label{border-left:1px solid var(--mist)}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg label:hover{background:var(--line-soft)}
+.seg label:has(input:checked){background:var(--ink);color:var(--paper);font-weight:600}
+.seg label:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.two label{display:block;font-size:13px;color:var(--mist);margin-bottom:4px}
+.rec{font:400 11px "Space Mono",monospace;color:var(--accent);text-transform:uppercase;letter-spacing:.08em;margin-left:6px}
+.sect{margin-top:22px}
+.optbtn{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:0 2px;background:none;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:left}
+.optbtn:hover{background:var(--line-soft)}
+.optbtn .t{font:600 18px Fraunces,serif}
+.optbtn small{display:block;font:400 12px Inter,sans-serif;color:var(--mist)}
+.optbtn svg{transition:transform .2s cubic-bezier(.16,1,.3,1)}
+.optbtn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.optpanel{padding:16px 0 4px;display:grid;gap:16px}
+.optpanel[hidden]{display:none}
+.colors{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.col{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 10px 0 0;border:1px solid var(--line);background:var(--surface);font-size:14px}
+.col input[type=color]{width:48px;height:46px;border:0;border-right:1px solid var(--line);padding:3px;background:none;cursor:pointer;flex:none}
+.col span{font:700 12px "Space Mono",monospace}
+.col small{display:block;color:var(--mist);font:400 11px Inter,sans-serif;line-height:1.2}
+.btn2{min-height:44px;padding:0 14px;background:none;border:1px solid var(--mist);font-size:14px}
+.btn2:hover{border-color:var(--ink);background:var(--line-soft)}
+.btn2:active{background:var(--line)}
+.linkbox{margin-top:22px}
+.linkbox .inp{font:400 12px "Space Mono",monospace;text-overflow:ellipsis;min-height:44px}
+.linkbox[hidden]{display:none}
+.note{font-size:13px;color:var(--mist);margin:0}
+
+/* ---------- Aperçu ---------- */
+.preview{position:relative;display:flex;flex-direction:column;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface);min-width:0}
+.ptool{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:4px}
+.nb{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:1px solid var(--line)}
+.nb:hover:not(:disabled){border-color:var(--ink);background:var(--line-soft)}
+.nb:active:not(:disabled){background:var(--line)}
+.nb:disabled{opacity:.4}
+.wlabel{font:600 19px/1.1 Fraunces,serif;margin:0 8px;flex:1;min-width:0}
+.pmention{width:100%;margin:0;font:400 11px/1.3 "Space Mono",monospace;color:var(--mist);text-transform:uppercase;letter-spacing:.06em}
+.chips{display:flex;border-bottom:1px solid var(--line)}
+.chip{flex:1;min-height:44px;background:none;border:0;border-right:1px solid var(--line-soft);font:400 12px "Space Mono",monospace;text-transform:uppercase;color:var(--mist)}
+.chip:last-child{border-right:0}
+.chip[aria-current="true"]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px 0 var(--accent)}
+.chip:active{background:var(--line-soft)}
+.stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.scroller{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-padding-left:var(--gut);overscroll-behavior-x:contain;scrollbar-width:thin;flex:1;min-height:0;-webkit-overflow-scrolling:touch}
+.gutter{position:sticky;left:0;z-index:4;flex:0 0 var(--gut);background:var(--surface);border-right:1px solid var(--line)}
+.gutter .gh{height:var(--head);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:2}
+.gutter .gb{position:relative;height:calc(11*var(--hh))}
+.gutter .h{position:absolute;right:6px;font:400 10px/1 "Space Mono",monospace;color:var(--mist);transform:translateY(-50%)}
+.day{flex:0 0 calc(100% - var(--gut));scroll-snap-align:start;min-width:0;border-right:1px solid var(--line-soft)}
+.dh{height:var(--head);display:flex;align-items:baseline;justify-content:center;gap:6px;padding-top:12px;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:2;font:400 11px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--mist)}
+.dh b{font:600 20px/1 Fraunces,serif;color:var(--ink);letter-spacing:0}
+.db{position:relative;height:calc(11*var(--hh));margin:0;padding:0;list-style:none;
+  background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hh) - 1px),var(--line-soft) calc(var(--hh) - 1px),var(--line-soft) var(--hh))}
+.ev{position:absolute;left:3px;right:3px;padding:5px 7px;overflow:hidden;background:var(--bg);color:var(--fg);border:1px solid rgb(0 0 0 / .3);font-size:12.5px;line-height:1.25;transition:filter .15s}
+.ev:hover{filter:brightness(1.06)}
+.ev .t{display:block;font:700 10px/1.2 "Space Mono",monospace;letter-spacing:.04em;margin-bottom:2px}
+.ev strong{display:block;font-weight:600}
+.ev .r{display:block;opacity:.92;margin-top:1px}
+.ev.CM{--bg:var(--c-CM);--fg:var(--c-CM-fg)} .ev.TD{--bg:var(--c-TD);--fg:var(--c-TD-fg)}
+.ev.TP{--bg:var(--c-TP);--fg:var(--c-TP-fg)} .ev.EX{--bg:var(--c-EX);--fg:var(--c-EX-fg)}
+.ev.ghost{background:var(--ghost);border:1px dashed var(--ghost-line);color:transparent}
+.veil{position:absolute;inset:var(--head) 0 0 var(--gut);display:none;align-items:center;justify-content:center;padding:16px;pointer-events:none;z-index:3}
+.veil p{margin:0;max-width:26ch;padding:16px 20px;background:var(--paper);border:1px solid var(--ink);font:600 20px/1.25 Fraunces,serif;text-align:center;text-wrap:balance}
+.veil p small{display:block;margin-top:6px;font:400 13px Inter,sans-serif;color:var(--mist)}
+body[data-mode="vide"] .veil,body[data-mode="erreur"] .veil,body.empty-week .veil{display:flex}
+body.empty-week:not([data-mode="vide"]):not([data-mode="erreur"]) .veil p{border-style:dashed}
+
+/* ---------- Barre d'action ---------- */
+.bar{display:none;padding:12px 16px;background:var(--surface);border-top:1px solid var(--ink);gap:10px;z-index:40}
+body.pret .bar{display:grid}
+.bar-info{min-width:0}
+.bar-t{margin:0;font:600 17px/1.2 Fraunces,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-s{margin:2px 0 0;font-size:13px;color:var(--mist)}
+.bar-a{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.primary{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 20px;background:var(--accent);color:var(--accent-fg);border:0;font-weight:600;font-size:16px;text-decoration:none}
+.primary:hover{filter:brightness(1.1)}
+.primary:active{filter:brightness(.92)}
+[data-theme="clair"] .primary:focus-visible{outline-color:var(--ink)}
+.primary .sfx{font:400 11px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.1em;opacity:.9}
+.sec{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 10px;background:none;border:1px solid var(--mist);font-size:14px;white-space:nowrap}
+.sec:hover{border-color:var(--ink);background:var(--line-soft)}
+.sec:active{background:var(--line)}
+.tert{background:none;border:0;border-bottom:0;text-decoration:underline;text-underline-offset:4px;color:var(--accent);min-height:44px;padding:0 8px;font-size:14px}
+.tert:hover{text-decoration-thickness:2px}
+.more{position:relative;display:flex}
+.more>button{flex:1}
+.menu{position:absolute;bottom:calc(100% + 6px);right:0;min-width:230px;margin:0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--ink);box-shadow:0 10px 24px -12px rgb(18 11 8 / .5);z-index:50}
+.menu[hidden]{display:none}
+.menu a{display:flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink);text-decoration:none;font-size:15px}
+.menu a:hover{background:var(--line-soft)}
+.menu a:focus-visible{outline-offset:-2px}
+
+/* ---------- Mode d'emploi, FAQ, pied ---------- */
+.sec-page{max-width:1100px;margin:0 auto;padding:56px 16px 0}
+h2{font:600 clamp(26px,6vw,38px)/1.1 Fraunces,serif;letter-spacing:-.01em;margin:0 0 24px;max-width:22ch;text-wrap:balance}
+.steps{display:grid;gap:0;margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{display:grid;grid-template-columns:48px 1fr;gap:4px 8px;padding:18px 0;border-top:1px solid var(--line)}
+.steps li::before{counter-increment:s;content:counter(s);font:italic 600 30px/1 Fraunces,serif;color:var(--accent);grid-row:span 2}
+.steps h3{font:600 20px Fraunces,serif;margin:0}
+.steps p{margin:0;color:var(--mist);max-width:60ch}
+.faq details{border-top:1px solid var(--line)}
+.faq details:last-child{border-bottom:1px solid var(--line)}
+.faq summary{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:56px;padding:10px 2px;cursor:pointer;font:600 19px/1.25 Fraunces,serif;list-style:none}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font:400 22px "Space Mono",monospace;color:var(--accent)}
+.faq details[open] summary::after{content:"−"}
+.faq summary:hover{background:var(--line-soft)}
+.faq p{margin:0 0 18px;color:var(--mist);max-width:68ch}
+footer{max-width:1100px;margin:64px auto 0;padding:20px 16px 32px;border-top:1px solid var(--line);font-size:13px;color:var(--mist)}
+footer p{margin:0;max-width:70ch}
+
+/* ---------- Chrome de maquette ---------- */
+.dock{position:fixed;right:8px;bottom:8px;z-index:90;font:400 10px/1.2 "Space Mono",monospace;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+body.pret .dock{bottom:calc(var(--bar-h) + 8px)}
+.dock>button{background:var(--ink);color:var(--paper);border:0;padding:8px 10px;font:inherit;text-transform:uppercase;letter-spacing:.08em;min-height:32px}
+.dock ul{margin:0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--ink);display:grid;gap:2px}
+.dock ul[hidden]{display:none}
+.dock li button{width:100%;text-align:left;background:none;border:0;padding:8px 10px;font:inherit;min-height:36px}
+.dock li button:hover{background:var(--line-soft)}
+.dock li button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+
+body.pret main .pb{padding-bottom:calc(var(--bar-h) + 24px)}
+
+/* ---------- Ordinateur ---------- */
+@media (min-width:960px){
+  .strip{text-align:left;padding:7px 32px}
+  header.top{padding:0 32px}
+  .themebtn span{display:inline}
+  .tool{grid-template-columns:380px minmax(0,1fr);grid-template-rows:auto 1fr;min-height:calc(100svh - 92px)}
+  .pa{grid-column:1;grid-row:1;padding:28px 28px 12px;border-right:1px solid var(--line)}
+  .pb{grid-column:1;grid-row:2;padding:12px 28px 32px;border-right:1px solid var(--line)}
+  .preview{grid-column:2;grid-row:1/3;border:0;position:sticky;top:0;height:calc(100svh - 92px);min-height:640px}
+  .ptool{padding:14px 24px}
+  .pmention{width:auto;order:3;margin-left:auto}
+  .chips{display:none}
+  .scroller{overflow-y:auto;scroll-snap-type:none}
+  .day{flex:1 1 0}
+  .veil{inset:var(--head) 0 0 var(--gut)}
+  .bar{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:12px 24px;gap:16px}
+  .bar-a{grid-template-columns:auto auto auto auto;align-items:center}
+  .primary{grid-column:auto;order:-1}
+  body.pret main .pb{padding-bottom:32px}
+  body.pret .dock{bottom:calc(var(--bar-h) + 8px)}
+  .dock{right:16px;bottom:16px}
+  .sec-page{padding:96px 32px 0}
+  .steps{grid-template-columns:repeat(3,1fr);gap:32px}
+  .steps li{border-top:3px solid var(--accent);display:block;padding-top:16px}
+  .steps li::before{display:block;margin-bottom:8px}
+  footer{padding:24px 32px 40px}
+}
+@media (min-width:960px) and (max-height:760px){:root{--hh:48px}}
+@media (max-width:959px){
+  :root{--hh:44px}
+  .preview{margin:0}
+  .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+  .menu{right:0;left:auto}
+  .more{position:static}
+  .menu{left:16px;right:16px;bottom:calc(100% + 4px)}
+  .tert{justify-self:stretch;border:1px solid var(--line);text-decoration:none}
+}
+@media (max-width:380px){.colors{grid-template-columns:1fr}.wlabel{font-size:17px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body data-mode="vide">
+<a class="skip" href="#outil">Aller au contenu</a>
+
+<p class="strip">Projet étudiant non officiel — sans lien avec l'université ni avec l'éditeur de Celcat.</p>
+<header class="top">
+  <a class="brand" href="#">Celcat<b>→</b>ICS</a>
+  <button class="themebtn" id="theme" type="button" aria-label="Passer en thème sombre">
+    <svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
+    <svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    <span id="theme-t">Sombre</span>
+  </button>
+</header>
+
+<main id="outil" class="tool">
+
+  <!-- Zone gauche haute : recherche -->
+  <section class="pa" aria-labelledby="h1">
+    <h1 id="h1">Ton emploi du temps Celcat, <em>dans ton agenda</em></h1>
+    <p class="lede">Choisis ton groupe : tu vois ta semaine tout de suite, puis tu t'abonnes en un geste.</p>
+
+    <div class="tabs" role="tablist" aria-label="Façon de trouver ton emploi du temps">
+      <button class="tab" role="tab" id="tab-s" aria-selected="true" aria-controls="pan-s" type="button">Recherche</button>
+      <button class="tab" role="tab" id="tab-l" aria-selected="false" aria-controls="pan-l" tabindex="-1" type="button">Lien Celcat</button>
+    </div>
+
+    <div id="pan-s" role="tabpanel" aria-labelledby="tab-s">
+      <label class="lbl" for="q">Ton groupe, ta salle ou ta matière</label>
+      <div class="field">
+        <div class="sw">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg>
+          <input class="inp" id="q" type="text" role="combobox" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
+                 placeholder="ex. OSIA" aria-autocomplete="list" aria-expanded="false" aria-controls="lb" aria-describedby="q-help q-err">
+          <button class="clear" id="clear" type="button" aria-label="Effacer la recherche"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <ul class="list" id="lb" role="listbox" aria-label="Résultats" hidden></ul>
+      </div>
+      <p class="help" id="q-help">Tape quelques lettres, par exemple « OSIA ».</p>
+      <p class="err" id="q-err" role="alert"></p>
+      <p class="sr" id="q-live" aria-live="polite"></p>
+    </div>
+
+    <div id="pan-l" role="tabpanel" aria-labelledby="tab-l" hidden>
+      <label class="lbl" for="lien">Lien copié depuis Celcat</label>
+      <input class="inp" id="lien" type="url" inputmode="url" autocomplete="off" placeholder="https://celcat.u-bordeaux.fr/calendar/…" aria-describedby="l-help l-err">
+      <p class="help" id="l-help">Colle l'adresse de ta page Celcat : l'instance est détectée toute seule.</p>
+      <p class="err" id="l-err" role="alert"></p>
+    </div>
+  </section>
+
+  <!-- Aperçu -->
+  <section class="preview" aria-labelledby="ph">
+    <h2 class="sr" id="ph">Aperçu de la semaine</h2>
+    <div class="ptool">
+      <div class="nav">
+        <button class="nb" id="prev" type="button" aria-label="Semaine précédente"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button class="nb" id="next" type="button" aria-label="Semaine suivante"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+      <p class="wlabel" id="wlabel" aria-live="polite"></p>
+      <p class="pmention">Aperçu — les données viennent de Celcat</p>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Aller à un jour"></div>
+    <div class="stage">
+      <div class="scroller" id="scroller" tabindex="0" role="region" aria-label="Semaine, défile horizontalement pour changer de jour"></div>
+      <div class="veil" id="veil"><p id="veil-t">Choisis ton groupe pour voir ta semaine</p></div>
+    </div>
+
+    <div class="bar" id="bar">
+      <div class="bar-info">
+        <p class="bar-t" id="bar-t">CMI OSIA301A</p>
+        <p class="bar-s" id="bar-s" aria-live="polite">Mise à jour automatique dans ton agenda.</p>
+      </div>
+      <div class="bar-a">
+        <a class="primary" id="primary" href="#">Ajouter à mon agenda <span class="sfx" id="sfx">Google</span></a>
+        <button class="sec" id="copy" type="button">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12"/><path d="M16 8V4H4v12h4"/></svg><span id="copy-t">Copier</span>
+        </button>
+        <div class="more">
+          <button class="sec" id="more" type="button" aria-expanded="false" aria-controls="menu">Autres applis
+          </button>
+          <ul class="menu" id="menu" hidden>
+            <li><a href="#" data-app="Google Agenda">Google Agenda</a></li>
+            <li><a href="#" data-app="Apple Calendrier">Apple Calendrier</a></li>
+            <li><a href="#" data-app="Outlook">Outlook</a></li>
+            <li><a href="#" data-app="une autre application">Autre (webcal://)</a></li>
+          </ul>
+        </div>
+        <button class="tert" id="test" type="button">Tester</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Zone gauche basse : période, options -->
+  <section class="pb" aria-label="Réglages">
+    <fieldset>
+      <legend class="legend">Période</legend>
+      <div class="seg">
+        <label><input type="radio" name="per" value="roll" checked>Glissante<span class="rec">conseillé</span></label>
+        <label><input type="radio" name="per" value="fix">Dates fixes</label>
+      </div>
+      <div class="two" id="per-roll">
+        <div><label for="past">Jours passés</label><input class="inp" id="past" type="number" inputmode="numeric" min="0" max="365" value="14"></div>
+        <div><label for="fut">Jours à venir</label><input class="inp" id="fut" type="number" inputmode="numeric" min="1" max="365" value="120"></div>
+      </div>
+      <div class="two" id="per-fix" hidden>
+        <div><label for="d1">Début</label><input class="inp" id="d1" type="date" value="2026-09-01"></div>
+        <div><label for="d2">Fin</label><input class="inp" id="d2" type="date" value="2027-06-30"></div>
+      </div>
+      <p class="err" id="per-err" role="alert"></p>
+      <p class="note" style="margin-top:8px" id="per-note">La période glissante suit la date du jour : le lien n'a jamais besoin d'être refait.</p>
+    </fieldset>
+
+    <div class="sect">
+      <button class="optbtn" id="optbtn" type="button" aria-expanded="false" aria-controls="optpanel">
+        <span><span class="t">Options</span><small>Nom, couleurs, cookie, instance Celcat</small></span>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+      </button>
+      <div class="optpanel" id="optpanel" hidden>
+        <div><label class="lbl" for="cname">Nom du calendrier</label><input class="inp" id="cname" type="text" placeholder="ex. Cours CMI OSIA"></div>
+        <div>
+          <span class="legend" id="colors-l">Couleurs par type de cours</span>
+          <div class="colors" role="group" aria-labelledby="colors-l">
+            <label class="col"><input type="color" data-t="CM" value="#1F6F9F"><div><span>CM</span><small>Cours magistral</small></div></label>
+            <label class="col"><input type="color" data-t="TD" value="#E8A33D"><div><span>TD</span><small>Travaux dirigés</small></div></label>
+            <label class="col"><input type="color" data-t="TP" value="#6DBE8C"><div><span>TP</span><small>Travaux pratiques</small></div></label>
+            <label class="col"><input type="color" data-t="EX" value="#C8402E"><div><span>Examen</span><small>Contrôles, partiels</small></div></label>
+          </div>
+          <p class="note" style="margin-top:8px">L'aperçu change en direct. Toutes les applications n'affichent pas les couleurs par cours.</p>
+          <button class="btn2" id="reset-col" type="button" style="margin-top:8px">Rétablir les couleurs</button>
+        </div>
+        <div><label class="lbl" for="cookie">Cookie de session (rare)</label><input class="inp" id="cookie" type="text" autocomplete="off" placeholder="Seulement si ton Celcat est protégé"></div>
+        <div><label class="lbl" for="inst">Adresse de l'instance Celcat</label><input class="inp" id="inst" type="url" value="https://celcat.u-bordeaux.fr/calendar"></div>
+      </div>
+    </div>
+
+    <div class="linkbox" id="linkbox" hidden>
+      <label class="lbl" for="url">Lien d'abonnement (ICS)</label>
+      <input class="inp" id="url" type="text" readonly value="">
+    </div>
+  </section>
+</main>
+
+<section class="sec-page" aria-labelledby="h-guide">
+  <h2 id="h-guide">Mode d'emploi en trois étapes</h2>
+  <ol class="steps">
+    <li><h3>Trouve ton groupe</h3><p>Recherche ton groupe, ta salle ou ta matière, ou colle un lien copié depuis Celcat.</p></li>
+    <li><h3>Vérifie ta semaine</h3><p>L'aperçu te montre les cours tels que Celcat les donne, avec tes couleurs. Règle la période si besoin.</p></li>
+    <li><h3>Ajoute-le à ton agenda</h3><p>Un bouton pour Apple Calendrier ou Google Agenda. Les changements d'horaire ou de salle arrivent ensuite tout seuls.</p></li>
+  </ol>
+</section>
+
+<section class="sec-page faq" aria-labelledby="h-faq">
+  <h2 id="h-faq">Questions fréquentes</h2>
+  <details><summary>Faut-il un compte ou un mot de passe ?</summary><p>Non. Aucun identifiant universitaire n'est demandé : le service lit uniquement l'emploi du temps public, comme ton navigateur le fait sur Celcat.</p></details>
+  <details><summary>À quelle fréquence l'agenda est-il mis à jour ?</summary><p>Les données sont relues sur Celcat dès qu'elles ont plus de 5 minutes. Ensuite, c'est ton application qui décide : environ une heure pour Apple Calendrier et Outlook, jusqu'à une journée pour Google Agenda.</p></details>
+  <details><summary>Ça marche avec d'autres universités que Bordeaux ?</summary><p>Oui, avec toute instance Celcat Calendar publique. Change l'adresse de l'instance dans les options, ou colle un lien de ton Celcat dans l'onglet « Lien Celcat ».</p></details>
+</section>
+
+<footer><p>Projet étudiant indépendant, gratuit et open source. Vérifie toujours les informations importantes, comme les examens, sur la source officielle.</p></footer>
+
+<!-- Chrome de maquette -->
+<div class="dock" aria-label="Chrome de maquette">
+  <ul id="dock-l" hidden>
+    <li><button type="button" data-s="vide" aria-pressed="false">Vide</button></li>
+    <li><button type="button" data-s="recherche" aria-pressed="false">Recherche ouverte</button></li>
+    <li><button type="button" data-s="pret" aria-pressed="false">Lien prêt</button></li>
+    <li><button type="button" data-s="erreur" aria-pressed="false">Erreur</button></li>
+  </ul>
+  <button type="button" id="dock-b" aria-expanded="false" aria-controls="dock-l">État : <span id="dock-v">Vide</span></button>
+</div>
+
+<script>
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var DATA=[
+    {n:'CMI OSIA301A',s:'Commun 1 et 2-3 cycles',k:'Groupe'},
+    {n:'CMI OSIA301A11',s:'TD groupe 11',k:'Groupe'},
+    {n:'CMI OSIA401A',s:'CMI 4e année',k:'Groupe'},
+    {n:'M1 CMI OSIA',s:'Master 1',k:'Groupe'},
+    {n:'L3 Informatique groupe A1',s:'Licence 3',k:'Groupe'},
+    {n:'Salle A22/101',s:'Bâtiment A22, amphithéâtre',k:'Salle'}
+  ];
+  var norm=function(t){return t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')};
+  var st={tab:'s',q:'',sel:null,open:false,active:0};
+
+  /* ---------- Thème ---------- */
+  var params=new URLSearchParams(location.search);
+  function setTheme(t){document.documentElement.dataset.theme=t;var b=$('#theme');
+    b.setAttribute('aria-label',t==='sombre'?'Passer en thème clair':'Passer en thème sombre');$('#theme-t').textContent=t==='sombre'?'Clair':'Sombre'}
+  setTheme(params.get('theme')==='sombre'?'sombre':'clair');
+  $('#theme').onclick=function(){setTheme(document.documentElement.dataset.theme==='sombre'?'clair':'sombre')};
+
+  /* ---------- Appareil ---------- */
+  var apple=/iPhone|iPad|iPod|Macintosh|Mac OS/i.test(navigator.userAgent);
+  $('#sfx').textContent=apple?'Apple':'Google';
+
+  /* ---------- Semaine ---------- */
+  var BASE=new Date(2026,11,14), HR=11;
+  var EV=[
+    [0,'CM','Analyse','Amphi A22/101',9.5,11.5],[0,'TD','Algorithmique','Salle B12',14,16],
+    [1,'TP','Python','Salle info A29',8,10],[1,'CM','Probabilités','Amphi A22/101',10.25,12.25],[1,'TD','Anglais','Salle C03',14,15.5],
+    [2,'TD','Analyse','Salle A22/104',8,10],[2,'CM','Algorithmique','Amphi A22/101',10.25,12.25],
+    [3,'CM','Bases de données','Amphi B01',9.5,11.5],[3,'TP','Python','Salle info A29',13.75,16.75],
+    [4,'EX','Algorithmique','Amphi A22/101',9,11],[4,'TD','Probabilités','Salle A22/102',14,16]
+  ];
+  var GHOST=[[0,9.5,2],[0,14,2],[1,8,2],[1,10.25,2],[2,8,2],[2,10.25,2],[3,9.5,2],[3,13.75,3],[4,9,2],[4,14,2]];
+  var week=0, dayIdx=0;
+  var fmtD=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long'});
+  var fmtY=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+  var fmtW=new Intl.DateTimeFormat('fr-FR',{weekday:'short'});
+  var tm=function(h){var m=Math.round(h*60);return ('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2)};
+  function evFor(w){
+    if(w===2||w===3) return [];
+    var l=EV.filter(function(e){return !(w===1&&e[0]>=3)});
+    if(w!==0) l=l.map(function(e){return e[1]==='EX'?[e[0],'TD',e[2],'Salle A22/102',e[4]+5,e[5]+5]:e});
+    return l;
+  }
+  function build(){
+    var s=$('#scroller'),ghost=st.sel===null,list=ghost?GHOST:evFor(week);
+    var d0=new Date(BASE);d0.setDate(d0.getDate()+week*7);
+    var d4=new Date(d0);d4.setDate(d4.getDate()+4);
+    $('#wlabel').textContent=d0.getMonth()===d4.getMonth()?d0.getDate()+' – '+fmtY.format(d4):fmtD.format(d0)+' – '+fmtY.format(d4);
+    var h='<div class="gutter"><div class="gh"></div><div class="gb">';
+    for(var i=1;i<HR;i++) h+='<span class="h" style="top:calc(var(--hh)*'+i+')">'+tm(8+i)+'</span>';
+    h+='</div></div>';
+    var chips='';
+    for(var d=0;d<5;d++){
+      var dd=new Date(d0);dd.setDate(dd.getDate()+d);
+      var wd=fmtW.format(dd).replace('.','');
+      h+='<div class="day"><div class="dh" aria-hidden="true">'+wd+' <b>'+dd.getDate()+'</b></div><ol class="db" aria-label="'+new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long'}).format(dd)+'">';
+      list.forEach(function(e){
+        if(e[0]!==d) return;
+        if(ghost){h+='<li class="ev ghost" aria-hidden="true" style="top:calc(var(--hh)*'+(e[1]-8)+');height:calc(var(--hh)*'+e[2]+' - 2px)"></li>';return}
+        h+='<li class="ev '+e[1]+'" tabindex="0" style="top:calc(var(--hh)*'+(e[4]-8)+');height:calc(var(--hh)*'+(e[5]-e[4])+' - 2px)"><span class="t">'+(e[1]==='EX'?'EXAMEN':e[1])+' · '+tm(e[4])+'–'+tm(e[5])+'</span><strong>'+e[2]+'</strong><span class="r">'+e[3]+'</span></li>';
+      });
+      h+='</ol></div>';
+      chips+='<button class="chip" type="button" data-d="'+d+'" aria-current="'+(d===dayIdx)+'">'+wd+' '+dd.getDate()+'</button>';
+    }
+    s.innerHTML=h;$('#chips').innerHTML=chips;
+    var empty=!ghost&&!list.length;
+    document.body.classList.toggle('empty-week',empty);
+    if(empty) $('#veil-t').innerHTML='Pas de cours cette semaine<small>Vacances de fin d\'année.</small>';
+    else $('#veil-t').textContent='Choisis ton groupe pour voir ta semaine';
+    s.scrollLeft=0;
+    requestAnimationFrame(function(){goDay(dayIdx,true)});
+  }
+  function dayW(){var s=$('#scroller');return s.clientWidth-$('.gutter',s).offsetWidth}
+  function goDay(i,instant){
+    var s=$('#scroller');if(!$('.chips').offsetParent)return;
+    s.scrollTo({left:i*dayW(),behavior:(instant||reduce)?'auto':'smooth'});
+  }
+  $('#chips').addEventListener('click',function(e){var b=e.target.closest('.chip');if(!b)return;dayIdx=+b.dataset.d;goDay(dayIdx);markChips()});
+  function markChips(){$$('.chip').forEach(function(c){c.setAttribute('aria-current',String(+c.dataset.d===dayIdx))})}
+  var sT;$('#scroller').addEventListener('scroll',function(){
+    if(!$('.chips').offsetParent)return;clearTimeout(sT);
+    sT=setTimeout(function(){var n=Math.max(0,Math.min(4,Math.round($('#scroller').scrollLeft/dayW())));if(n!==dayIdx){dayIdx=n;markChips()}},80);
+  });
+  function nav(dw){week=Math.max(-2,Math.min(6,week+dw));build();$('#prev').disabled=week<=-2;$('#next').disabled=week>=6}
+  $('#prev').onclick=function(){nav(-1)};$('#next').onclick=function(){nav(1)};
+
+  /* ---------- Couleurs en direct ---------- */
+  function lum(hex){var c=[1,3,5].map(function(i){var v=parseInt(hex.substr(i,2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+  function fg(hex){var l=lum(hex);return (1.05/(l+.05))>=((l+.05)/(lum('#3B1C13')+.05))?'#fff':'#3B1C13'}
+  function applyColor(t,v){document.documentElement.style.setProperty('--c-'+t,v);document.documentElement.style.setProperty('--c-'+t+'-fg',fg(v))}
+  $$('input[type=color]').forEach(function(i){i.dataset.def=i.value;i.addEventListener('input',function(){applyColor(i.dataset.t,i.value)});applyColor(i.dataset.t,i.value)});
+  $('#reset-col').onclick=function(){$$('input[type=color]').forEach(function(i){i.value=i.dataset.def;applyColor(i.dataset.t,i.value)})};
+
+  /* ---------- Combobox ---------- */
+  var q=$('#q'),lb=$('#lb');
+  function results(){var t=norm(st.q.trim()).split(/\s+/).filter(Boolean);if(!t.length)return[];
+    return DATA.filter(function(d){var h=norm(d.n+' '+d.s);return t.every(function(x){return h.indexOf(x)>-1})})}
+  function hl(txt){var t=st.q.trim();if(!t)return txt;var i=norm(txt).indexOf(norm(t));return i<0?txt:txt.slice(0,i)+'<mark>'+txt.slice(i,i+t.length)+'</mark>'+txt.slice(i+t.length)}
+  function renderList(){
+    var r=results();
+    if(!st.open||!r.length){lb.hidden=true;q.setAttribute('aria-expanded','false');q.removeAttribute('aria-activedescendant');return}
+    st.active=Math.min(st.active,r.length-1);
+    lb.innerHTML=r.map(function(d,i){return '<li class="opt" role="option" id="o'+i+'" data-i="'+i+'" aria-selected="'+(i===st.active)+'"><span><span class="n">'+hl(d.n)+'</span><span class="s">'+d.s+'</span></span><span class="k">'+d.k+'</span></li>'}).join('');
+    lb.hidden=false;q.setAttribute('aria-expanded','true');q.setAttribute('aria-activedescendant','o'+st.active);
+    $('#q-live').textContent=r.length+' résultat'+(r.length>1?'s':'')+' disponible'+(r.length>1?'s':'');
+    var a=$('#o'+st.active);if(a&&a.scrollIntoView)a.scrollIntoView({block:'nearest'});
+  }
+  function pick(i){var r=results()[i];if(!r)return;st.sel=r;st.q=r.n;q.value=r.n;st.open=false;update();}
+  q.addEventListener('input',function(){st.q=q.value;st.sel=null;st.open=true;st.active=0;update()});
+  q.addEventListener('focus',function(){if(st.q&&!st.sel){st.open=true;update()}});
+  q.addEventListener('keydown',function(e){
+    var r=results();
+    if(e.key==='ArrowDown'){e.preventDefault();if(!st.open){st.open=true}else st.active=(st.active+1)%Math.max(r.length,1);update()}
+    else if(e.key==='ArrowUp'){e.preventDefault();st.active=(st.active-1+r.length)%Math.max(r.length,1);st.open=true;update()}
+    else if(e.key==='Enter'){if(st.open&&r.length){e.preventDefault();pick(st.active)}}
+    else if(e.key==='Escape'){if(st.open){st.open=false;update()}else if(q.value){q.value='';st.q='';st.sel=null;update()}}
+  });
+  lb.addEventListener('mousedown',function(e){e.preventDefault()});
+  lb.addEventListener('click',function(e){var o=e.target.closest('.opt');if(o){pick(+o.dataset.i);q.focus()}});
+  lb.addEventListener('mousemove',function(e){var o=e.target.closest('.opt');if(o&&+o.dataset.i!==st.active){st.active=+o.dataset.i;renderList()}});
+  document.addEventListener('click',function(e){
+    if(!e.target.closest('.field')&&st.open){st.open=false;update()}
+    if(!e.target.closest('.more')&&!$('#menu').hidden){closeMenu()}
+  });
+  $('#clear').onclick=function(){st.q='';st.sel=null;st.open=false;q.value='';update();q.focus()};
+
+  /* ---------- Onglet lien ---------- */
+  function setTab(t,focus){
+    st.tab=t;var s=t==='s';
+    $('#tab-s').setAttribute('aria-selected',s);$('#tab-l').setAttribute('aria-selected',!s);
+    $('#tab-s').tabIndex=s?0:-1;$('#tab-l').tabIndex=s?-1:0;
+    $('#pan-s').hidden=!s;$('#pan-l').hidden=s;
+    if(focus)(s?$('#tab-s'):$('#tab-l')).focus();
+    update();
+  }
+  $('#tab-s').onclick=function(){setTab('s')};$('#tab-l').onclick=function(){setTab('l')};
+  $$('.tab').forEach(function(b){b.addEventListener('keydown',function(e){
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'||e.key==='Home'||e.key==='End'){e.preventDefault();setTab(e.key==='ArrowRight'||e.key==='End'?'l':'s',true)}})});
+  var lien=$('#lien'),lsel=null;
+  lien.addEventListener('input',function(){
+    var v=lien.value.trim(),err=$('#l-err');
+    if(!v){lsel=null;err.className='err';err.textContent='';lien.removeAttribute('aria-invalid')}
+    else if(/^https?:\/\/[^ ]+/i.test(v)&&/celcat|calendar/i.test(v)){lsel={n:'CMI OSIA301A',s:'Détecté dans ton lien',k:'Groupe'};err.className='err';err.textContent='';lien.removeAttribute('aria-invalid');$('#inst').value=v.replace(/(\/calendar).*/i,'$1')}
+    else{lsel=null;lien.setAttribute('aria-invalid','true');err.className='err on';err.textContent='Ce lien ne ressemble pas à une page Celcat. Copie l\'adresse depuis la barre de ton navigateur, sur ton emploi du temps Celcat.'}
+    update();
+  });
+
+  /* ---------- Période ---------- */
+  function period(){
+    var roll=$('input[name=per]:checked').value==='roll',e=$('#per-err'),bad='';
+    $('#per-roll').hidden=!roll;$('#per-fix').hidden=roll;
+    $('#per-note').textContent=roll?'La période glissante suit la date du jour : le lien n\'a jamais besoin d\'être refait.':'Les dates sont figées : après la fin, ton agenda ne recevra plus de nouveaux cours.';
+    if(roll){if(+$('#past').value<0||+$('#fut').value<1)bad='Indique au moins 1 jour à venir.'}
+    else if($('#d2').value<=$('#d1').value)bad='La date de fin doit être après la date de début.';
+    e.textContent=bad;e.className='err'+(bad?' on':'');
+    $('#d2').setAttribute('aria-invalid',String(!!bad&&!roll));
+    update();
+  }
+  $$('input[name=per],#past,#fut,#d1,#d2,#cname').forEach(function(i){i.addEventListener('input',period);i.addEventListener('change',period)});
+
+  /* ---------- Options ---------- */
+  $('#optbtn').onclick=function(){var o=this.getAttribute('aria-expanded')!=='true';this.setAttribute('aria-expanded',o);$('#optpanel').hidden=!o};
+
+  /* ---------- Mise à jour de l'interface ---------- */
+  var lastKey='';
+  function slug(s){return norm(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
+  function update(){
+    var sel=st.tab==='l'?lsel:st.sel;
+    var r=results(),noRes=st.tab==='s'&&!sel&&st.q.trim()&&!r.length;
+    var mode=sel?'pret':(noRes?'erreur':'vide');
+    document.body.dataset.mode=mode;document.body.classList.toggle('pret',!!sel);
+    $('#clear').classList.toggle('on',!!st.q);
+    var err=$('#q-err');
+    err.className='err'+(noRes?' on':'');
+    if(noRes){err.innerHTML='Aucun groupe, salle ou matière ne correspond à « '+st.q.replace(/[<>&]/g,'')+' ». Vérifie l\'orthographe, essaie moins de lettres ou <button type="button" class="errlink" id="to-l">colle un lien Celcat</button>.';
+      q.setAttribute('aria-invalid','true');var b=$('#to-l');if(b)b.onclick=function(){setTab('l',true)}}
+    else{q.removeAttribute('aria-invalid');err.textContent=''}
+    $('#q-help').textContent=st.sel?(st.sel.k+' · '+st.sel.s):'Tape quelques lettres, par exemple « OSIA ».';
+    renderList();
+    var key=(sel?sel.n:'')+'|'+(sel?1:0);
+    if(key!==lastKey){lastKey=key;week=0;dayIdx=0;build();$('#prev').disabled=!sel;$('#next').disabled=!sel;$('#bar-s').textContent='Mise à jour automatique dans ton agenda.'}
+    if(sel){
+      $('#bar-t').textContent=sel.n;$('#linkbox').hidden=false;
+      var roll=$('input[name=per]:checked').value==='roll';
+      $('#url').value='https://celcat.ethanfacca.fr/ics/'+slug(sel.n)+'.ics?'+(roll?'passe='+$('#past').value+'&futur='+$('#fut').value:'du='+$('#d1').value+'&au='+$('#d2').value)+($('#cname').value?'&nom='+encodeURIComponent($('#cname').value):'');
+    }else{$('#linkbox').hidden=true}
+    var lab=document.body.dataset.mode==='pret'?'Lien prêt':(mode==='erreur'?'Erreur':(st.open&&r.length?'Recherche ouverte':'Vide'));
+    $('#dock-v').textContent=lab;
+    $$('#dock-l button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.s===({'Vide':'vide','Recherche ouverte':'recherche','Lien prêt':'pret','Erreur':'erreur'})[lab]))});
+    measure();
+  }
+  function measure(){var b=$('#bar');document.documentElement.style.setProperty('--bar-h',document.body.classList.contains('pret')&&innerWidth<960?b.offsetHeight+'px':(document.body.classList.contains('pret')?b.offsetHeight+'px':'0px'))}
+  if(window.ResizeObserver)new ResizeObserver(measure).observe($('#bar'));
+  addEventListener('resize',function(){measure();goDay(dayIdx,true)});
+
+  /* ---------- Actions ---------- */
+  var cT;
+  $('#copy').onclick=function(){
+    var v=$('#url').value,done=function(){$('#copy-t').textContent='Copié';clearTimeout(cT);cT=setTimeout(function(){$('#copy-t').textContent='Copier'},2000)};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(done,function(){fb()});else fb();
+    function fb(){var u=$('#url');u.select();try{document.execCommand('copy')}catch(e){}done()}
+  };
+  $('#test').onclick=function(){
+    var s=$('#bar-s');s.textContent='Lecture de Celcat…';
+    setTimeout(function(){s.textContent='100 cours trouvés · prochain cours : lundi 14 décembre à 09:30'},reduce?0:600);
+  };
+  $('#primary').addEventListener('click',function(e){e.preventDefault();$('#bar-s').textContent='Maquette : ici, '+(apple?'Apple Calendrier':'Google Agenda')+' s\'ouvre avec ton abonnement.'});
+  var mb=$('#more');
+  function closeMenu(){$('#menu').hidden=true;mb.setAttribute('aria-expanded','false')}
+  mb.onclick=function(){var o=$('#menu').hidden;$('#menu').hidden=!o;mb.setAttribute('aria-expanded',String(o));if(o)$('#menu a').focus()};
+  $('#menu').addEventListener('click',function(e){var a=e.target.closest('a');if(!a)return;e.preventDefault();closeMenu();mb.focus();$('#bar-s').textContent='Maquette : ici, '+a.dataset.app+' s\'ouvre avec ton abonnement.'});
+  $('#menu').addEventListener('keydown',function(e){
+    var l=$$('a',this),i=l.indexOf(document.activeElement);
+    if(e.key==='ArrowDown'){e.preventDefault();l[(i+1)%l.length].focus()}
+    if(e.key==='ArrowUp'){e.preventDefault();l[(i-1+l.length)%l.length].focus()}
+    if(e.key==='Escape'){closeMenu();mb.focus()}
+    if(e.key==='Tab')closeMenu();
+  });
+
+  /* ---------- Sélecteur d'état (maquette) ---------- */
+  $('#dock-b').onclick=function(){var o=this.getAttribute('aria-expanded')!=='true';this.setAttribute('aria-expanded',o);$('#dock-l').hidden=!o};
+  function force(s){
+    setTab('s');lien.value='';lsel=null;$('#l-err').className='err';
+    if(s==='vide'){st.q='';st.sel=null;st.open=false}
+    if(s==='recherche'){st.q='osia';st.sel=null;st.open=true;st.active=0}
+    if(s==='pret'){st.sel=DATA[0];st.q=DATA[0].n;st.open=false}
+    if(s==='erreur'){st.q='OSIAX';st.sel=null;st.open=false}
+    q.value=st.q;update();
+  }
+  $('#dock-l').addEventListener('click',function(e){var b=e.target.closest('button');if(b)force(b.dataset.s)});
+
+  period();
+  var et=params.get('etat');if(['vide','recherche','pret','erreur'].indexOf(et)>-1)force(et);else update();
+})();
+</script>
+</body>
+</html>

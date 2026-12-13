@@ -28,10 +28,25 @@ function defaultEndIso(): string {
 
 const MAX_RANGE_DAYS = 400;
 
+export interface PickedResource {
+  id: string;
+  label: string;
+  sub: string | null;
+}
+
+function isHttpUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * État + logique du formulaire de génération de lien calendrier.
- * Centralise tout ce qui est partagé entre les étapes du formulaire et le
- * panneau de résultat, pour que les composants restent surtout présentatifs.
+ * Le lien est un calcul dérivé de l'état : il se met à jour en direct,
+ * sans bouton « Générer ». Les erreurs sont portées par champ.
  */
 export function useCalendarForm() {
   const config = useRuntimeConfig();
@@ -53,6 +68,19 @@ export function useCalendarForm() {
     resourceType: ResourceType;
     resourceId: string;
   } | null>(null);
+  /** Ressource choisie (recherche ou lien collé) : affichée dans la carte. */
+  const picked = ref<PickedResource | null>(null);
+
+  function pick(resource: PickedResource) {
+    picked.value = resource;
+    resourceId.value = resource.id;
+    mode.value = "manual";
+  }
+
+  function unpick() {
+    picked.value = null;
+    resourceId.value = "";
+  }
 
   watch(celcatUrl, (raw) => {
     const result = parse(raw);
@@ -68,6 +96,18 @@ export function useCalendarForm() {
       baseUrl.value = result.data.baseUrl;
       resourceType.value = result.data.resourceType;
       resourceId.value = result.data.resourceId;
+      mode.value = "url";
+      let host: string = result.data.baseUrl;
+      try {
+        host = new URL(result.data.baseUrl).host;
+      } catch {
+        /* garde l'URL brute */
+      }
+      picked.value = {
+        id: result.data.resourceId,
+        label: result.data.resourceId,
+        sub: `Depuis ton lien Celcat · ${host}`,
+      };
     }
   });
 
@@ -87,63 +127,60 @@ export function useCalendarForm() {
     () => RESOURCE_TYPE_LABELS[resourceType.value],
   );
 
-  const errors = computed(() => {
-    const list: string[] = [];
-
-    if (mode.value === "url") {
-      if (!celcatUrl.value.trim()) list.push("Colle un lien Celcat.");
-      else if (urlError.value) list.push(urlError.value);
-    } else {
-      if (!resourceId.value.trim())
-        list.push(`Le champ « ${resourceTypeLabel.value} » est requis.`);
-      if (!baseUrl.value.trim())
-        list.push("L'URL de l'instance Celcat est requise.");
-    }
-
-    if (rolling.value) {
-      const valid = (n: number) => Number.isInteger(n) && n >= 0 && n <= MAX_RANGE_DAYS;
-      if (!valid(pastDays.value) || !valid(futureDays.value))
-        list.push(`Les jours passés et à venir doivent être compris entre 0 et ${MAX_RANGE_DAYS}.`);
-      else if (pastDays.value + futureDays.value > MAX_RANGE_DAYS)
-        list.push(`La période ne peut pas dépasser ${MAX_RANGE_DAYS} jours.`);
-    } else {
-      if (!start.value) list.push("La date de début est requise.");
-      if (!end.value) list.push("La date de fin est requise.");
-      if (start.value && end.value && end.value < start.value) {
-        list.push("La date de fin doit être postérieure ou égale à la date de début.");
-      } else if (start.value && end.value) {
-        const days = (Date.parse(end.value) - Date.parse(start.value)) / 86_400_000;
-        if (days > MAX_RANGE_DAYS)
-          list.push(`La période ne peut pas dépasser ${MAX_RANGE_DAYS} jours.`);
-      }
-    }
-
-    return list;
-  });
-
-  const canGenerate = computed(
-    () =>
-      errors.value.length === 0 &&
-      !!resourceId.value.trim() &&
-      !!baseUrl.value.trim(),
+  // ---- Erreurs par champ ----
+  const pasteError = computed(() =>
+    celcatUrl.value.trim() ? urlError.value : "",
   );
 
-  const attempted = ref(false);
-  const generatedUrl = ref("");
+  const baseUrlError = computed(() => {
+    if (!baseUrl.value.trim()) return "L'URL de l'instance Celcat est requise.";
+    if (!isHttpUrl(baseUrl.value))
+      return "Cette adresse n'est pas valide : elle doit commencer par https://.";
+    return "";
+  });
+
+  const daysError = computed(() => {
+    if (!rolling.value) return "";
+    const valid = (n: number) =>
+      Number.isInteger(n) && n >= 0 && n <= MAX_RANGE_DAYS;
+    if (!valid(pastDays.value) || !valid(futureDays.value))
+      return `Les jours passés et à venir doivent être compris entre 0 et ${MAX_RANGE_DAYS}.`;
+    if (pastDays.value + futureDays.value > MAX_RANGE_DAYS)
+      return `La période ne peut pas dépasser ${MAX_RANGE_DAYS} jours.`;
+    return "";
+  });
+
+  const datesError = computed(() => {
+    if (rolling.value) return "";
+    if (!start.value) return "La date de début est requise.";
+    if (!end.value) return "La date de fin est requise.";
+    if (end.value < start.value)
+      return "La date de fin doit être postérieure ou égale à la date de début.";
+    const days = (Date.parse(end.value) - Date.parse(start.value)) / 86_400_000;
+    if (days > MAX_RANGE_DAYS)
+      return `La période ne peut pas dépasser ${MAX_RANGE_DAYS} jours.`;
+    return "";
+  });
+
+  const errors = computed(() =>
+    [pasteError.value, baseUrlError.value, daysError.value, datesError.value].filter(
+      Boolean,
+    ),
+  );
+
+  const canGenerate = computed(
+    () => errors.value.length === 0 && !!resourceId.value.trim(),
+  );
+
   const copied = ref(false);
+  const copyFailed = ref(false);
 
   const useCustomColors = ref(false);
-  const customColors = ref(JSON.parse(JSON.stringify(DEFAULT_COLORS)));
+  const customColors = ref<{ type: string; color: string }[]>(
+    JSON.parse(JSON.stringify(DEFAULT_COLORS)),
+  );
 
-  function generate() {
-    attempted.value = true;
-    copied.value = false;
-
-    if (!canGenerate.value) {
-      generatedUrl.value = "";
-      return;
-    }
-
+  function buildUrl(withColors: boolean): string {
     const params = new URLSearchParams();
     params.set("resource_type", resourceType.value);
     // Pas de trim : certains identifiants Celcat se terminent par un espace significatif.
@@ -159,28 +196,48 @@ export function useCalendarForm() {
     if (calendarName.value.trim())
       params.set("calendar_name", calendarName.value.trim());
     if (cookie.value.trim()) params.set("cookie", cookie.value.trim());
-    if (useCustomColors.value) {
-        const colorMap: Record<string, string> = {};
-        for (const item of customColors.value) {
-          const typeStr = item.type.trim();
-          if (typeStr) colorMap[typeStr] = item.color;
-        }
-        params.set("colors", JSON.stringify(colorMap));
+    if (withColors && useCustomColors.value) {
+      const colorMap: Record<string, string> = {};
+      for (const item of customColors.value) {
+        const typeStr = item.type.trim();
+        if (typeStr) colorMap[typeStr] = item.color;
       }
-
-    generatedUrl.value = `${apiBaseUrl.value}/calendar.ics?${params.toString()}`;
+      params.set("colors", JSON.stringify(colorMap));
+    }
+    return `${apiBaseUrl.value}/calendar.ics?${params.toString()}`;
   }
 
+  /** Lien d'abonnement (vide tant que le formulaire est invalide). */
+  const generatedUrl = computed(() => (canGenerate.value ? buildUrl(true) : ""));
+  /**
+   * Même lien sans les couleurs : elles ne changent pas les cours, donc
+   * l'aperçu garde sa requête (et son cache) quand on recolore.
+   */
+  const previewUrl = computed(() => (canGenerate.value ? buildUrl(false) : ""));
+
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
   async function copyLink() {
     if (!generatedUrl.value) return;
+    clearTimeout(copyTimer);
     try {
       await navigator.clipboard.writeText(generatedUrl.value);
       copied.value = true;
-      setTimeout(() => (copied.value = false), 2000);
+      copyFailed.value = false;
     } catch {
-      // Presse-papiers indisponible (contexte non sécurisé, permissions...) : on ignore.
+      // Presse-papiers indisponible (contexte non sécurisé, permissions...).
+      copied.value = false;
+      copyFailed.value = true;
     }
+    copyTimer = setTimeout(() => {
+      copied.value = false;
+      copyFailed.value = false;
+    }, 2500);
   }
+
+  watch(generatedUrl, () => {
+    copied.value = false;
+    copyFailed.value = false;
+  });
 
   return {
     mode,
@@ -191,6 +248,9 @@ export function useCalendarForm() {
     resourceTypeLabel,
     urlError,
     detected,
+    picked,
+    pick,
+    unpick,
     start,
     end,
     rolling,
@@ -200,11 +260,15 @@ export function useCalendarForm() {
     cookie,
     showAdvanced,
     errors,
+    pasteError,
+    baseUrlError,
+    daysError,
+    datesError,
     canGenerate,
-    attempted,
     generatedUrl,
+    previewUrl,
     copied,
-    generate,
+    copyFailed,
     copyLink,
     useCustomColors,
     customColors,

@@ -22,6 +22,14 @@ module.exports = {
         smoke: "#9C9691",
         // Accent vif — bleu de l'Université de Bordeaux.
         signal: "#009DE0",
+        // Variante foncée du bleu : texte, liens et anneau de focus sur fond
+        // clair (contraste AA). `signal` reste pour les grands aplats et le
+        // texte en thème sombre.
+        "signal-ink": "#006FA6",
+        // Fonds secondaires (surfaces au survol) et filets doux.
+        "paper-2": "#F0EDE6",
+        "graphite-2": "#1E1410",
+        "line-soft": "#D6D0C6",
       },
     },
   },

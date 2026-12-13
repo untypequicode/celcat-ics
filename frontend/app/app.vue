@@ -1,3 +1,5 @@
 <template>
-    <NuxtPage />
+    <LayoutSiteShell>
+        <NuxtPage />
+    </LayoutSiteShell>
 </template>

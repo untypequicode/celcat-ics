@@ -1,3 +1,8 @@
 .env
 digest.txt
 .direnv
+
+# Fichiers locaux des outils de design
+.impeccable/hook.cache.json
+.impeccable/review/
+.claude/

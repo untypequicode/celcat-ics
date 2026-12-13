@@ -2,25 +2,33 @@
 import { GUIDE_PAGES } from "#shared/utils/pages";
 
 defineProps<{
-    /** Chemin de la page courante, exclu de la liste. */
-    current?: string;
-    /** Libellé introductif. */
-    label?: string;
+  /** Chemin de la page courante, exclu de la liste. */
+  current?: string;
+  /** Libellé introductif. */
+  label?: string;
+  /** Affiche aussi la description de chaque guide. */
+  detailed?: boolean;
 }>();
 </script>
 
 <template>
-    <nav aria-label="Guides" class="font-mono text-xs uppercase tracking-wide">
-        <span class="text-mist dark:text-smoke">{{ label ?? "Guides" }} :</span>
-        <template v-for="page in GUIDE_PAGES" :key="page.path">
-            <template v-if="page.path !== current">
-                <span aria-hidden="true" class="mx-2 text-mist dark:text-smoke">&middot;</span>
-                <NuxtLink
-                    :to="page.path"
-                    class="underline decoration-signal decoration-2 underline-offset-4 transition-opacity hover:opacity-80"
-                    >{{ page.label }}</NuxtLink
-                >
-            </template>
-        </template>
-    </nav>
+  <nav aria-label="Guides">
+    <p v-if="label" class="glabel">{{ label }}</p>
+    <ul v-if="detailed" class="guides-list">
+      <li v-for="page in GUIDE_PAGES.filter((g) => g.path !== current)" :key="page.path">
+        <NuxtLink :to="page.path">
+          <span>
+            <span class="g-t">{{ page.label }}</span>
+            <span class="g-d">{{ page.description }}</span>
+          </span>
+          <UiIcon name="arrow-right" :size="20" />
+        </NuxtLink>
+      </li>
+    </ul>
+    <ul v-else class="glinks">
+      <li v-for="page in GUIDE_PAGES.filter((g) => g.path !== current)" :key="page.path">
+        <NuxtLink :to="page.path">{{ page.label }}</NuxtLink>
+      </li>
+    </ul>
+  </nav>
 </template>

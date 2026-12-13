@@ -18,38 +18,26 @@ const handleHome = () => clearError({ redirect: "/" });
 </script>
 
 <template>
-    <div class="min-h-screen font-sans">
-        <LayoutDisclaimerBar />
-        <div class="mx-auto max-w-3xl px-6 py-16 sm:px-10 sm:py-28">
-            <div class="mb-12 flex items-center justify-between gap-4">
-                <p
-                    class="font-mono text-[11px] uppercase tracking-[0.3em] text-mist dark:text-smoke"
-                >
-                    Erreur {{ error.statusCode }}
-                </p>
-                <ThemeToggle />
-            </div>
-            <main>
-                <h1 class="font-serif text-5xl leading-[0.95] tracking-tight sm:text-7xl">
-                    {{ title }}<span class="italic text-signal">.</span>
-                </h1>
-                <p class="mt-6 max-w-xl text-base leading-relaxed text-mist dark:text-smoke sm:text-lg">
-                    <template v-if="notFound">
-                        La page que tu cherches n'existe pas ou a été déplacée.
-                    </template>
-                    <template v-else>
-                        Quelque chose s'est mal passé de notre côté. Réessaie dans un instant.
-                    </template>
-                </p>
-                <button
-                    type="button"
-                    class="mt-10 bg-ink px-8 py-4 text-center font-mono text-xs uppercase tracking-[0.2em] text-paper transition-colors hover:bg-signal dark:bg-paper dark:text-graphite dark:hover:bg-signal dark:hover:text-paper"
-                    @click="handleHome"
-                >
-                    Retour au générateur &rarr;
+    <LayoutSiteShell>
+        <div class="doc">
+            <h1>{{ title }}<em>.</em></h1>
+            <p class="doc-lead">
+                <template v-if="notFound">
+                    La page que tu cherches n'existe pas ou a été déplacée.
+                </template>
+                <template v-else>
+                    Quelque chose s'est mal passé de notre côté. Réessaie dans un instant.
+                </template>
+            </p>
+            <p class="err-cta">
+                <button type="button" class="btn btn-cta btn-inline" @click="handleHome">
+                    Retour à la recherche
+                    <UiIcon name="arrow-right" :size="20" />
                 </button>
-                <LayoutSiteGuideLinks class="mt-14" />
-            </main>
+            </p>
+            <div class="more-guides">
+                <LayoutSiteGuideLinks label="Ou lis un guide" />
+            </div>
         </div>
-    </div>
+    </LayoutSiteShell>
 </template>

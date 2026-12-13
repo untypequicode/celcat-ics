@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ResourceType } from "~/composables/useCelcatUrlParser";
+import type { PickedResource } from "~/composables/useCalendarForm";
 
 interface ResourceResult {
     id: string;
@@ -8,41 +9,75 @@ interface ResourceResult {
 }
 
 const props = defineProps<{
-    label: string;
-    resourceType: ResourceType;
     baseUrl: string;
+    picked: PickedResource | null;
 }>();
 
-const model = defineModel<string>({ required: true });
+const resourceType = defineModel<ResourceType>("resourceType", { required: true });
+
+const emit = defineEmits<{
+    select: [PickedResource];
+    clear: [];
+    "open-paste": [];
+}>();
+
+const TYPES: { value: ResourceType; label: string; field: string; placeholder: string }[] = [
+    { value: "group", label: "Groupe", field: "Ton groupe", placeholder: "ex. OSIA" },
+    { value: "room", label: "Salle", field: "Ta salle", placeholder: "ex. A22" },
+    { value: "module", label: "Matière", field: "Ta matière", placeholder: "ex. Algorithmique" },
+];
+const current = computed(() => TYPES.find((t) => t.value === resourceType.value)!);
 
 const config = useRuntimeConfig();
 const apiBaseUrl = String(config.public.apiBaseUrl).replace(/\/$/, "");
 
+const input = ref<HTMLInputElement>();
+const query = ref("");
 const results = ref<ResourceResult[]>([]);
 const loading = ref(false);
-const error = ref("");
+const failed = ref(false);
 const open = ref(false);
-const highlighted = ref(-1);
+const active = ref(-1);
+/** Dernière requête terminée : évite d'afficher « aucun résultat » avant la réponse. */
+const settledFor = ref("");
+const liveMessage = ref("");
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let controller: AbortController | undefined;
-// Évite de relancer une recherche quand la valeur vient d'une suggestion choisie.
-let skipNext = false;
+// Valeur posée par le code (choix, exemple) : la prochaine observation de `query` ne relance pas de recherche.
+let skipValue: string | null = null;
+let skipTypeWatch = false;
 
-async function search(query: string) {
+const trimmed = computed(() => query.value.trim());
+const showList = computed(() => open.value && results.value.length > 0);
+const showEmpty = computed(
+    () =>
+        !props.picked &&
+        !loading.value &&
+        !failed.value &&
+        trimmed.value.length >= 2 &&
+        settledFor.value === trimmed.value &&
+        results.value.length === 0,
+);
+
+async function search(q: string) {
     controller?.abort();
-    if (query.trim().length < 2) {
+    const term = q.trim();
+    if (term.length < 2) {
         results.value = [];
         loading.value = false;
+        failed.value = false;
+        open.value = false;
+        liveMessage.value = "";
         return;
     }
     controller = new AbortController();
     loading.value = true;
-    error.value = "";
+    failed.value = false;
     try {
         const params = new URLSearchParams({
-            resource_type: props.resourceType,
-            q: query.trim(),
+            resource_type: resourceType.value,
+            q: term,
         });
         if (props.baseUrl.trim()) params.set("base_url", props.baseUrl.trim());
         const res = await fetch(`${apiBaseUrl}/resources?${params}`, {
@@ -51,62 +86,173 @@ async function search(query: string) {
         if (!res.ok) throw new Error(await res.text());
         const data = (await res.json()) as { results: ResourceResult[] };
         results.value = data.results;
-        highlighted.value = -1;
-        open.value = true;
+        settledFor.value = term;
+        active.value = data.results.length ? 0 : -1;
+        open.value = data.results.length > 0;
+        liveMessage.value = data.results.length
+            ? `${data.results.length} ${data.results.length > 1 ? "résultats" : "résultat"}`
+            : "Aucun résultat";
+        loading.value = false;
     } catch (e) {
         if ((e as Error).name === "AbortError") return;
         results.value = [];
-        error.value = "Recherche indisponible, tu peux saisir l'identifiant exact.";
-    } finally {
+        failed.value = true;
+        open.value = false;
+        liveMessage.value = "Recherche indisponible";
         loading.value = false;
     }
 }
 
-watch(model, (value) => {
-    if (skipNext) {
-        skipNext = false;
+watch(query, (value) => {
+    const skip = skipValue === value;
+    skipValue = null;
+    if (skip) return;
+    if (props.picked) emit("clear");
+    clearTimeout(timer);
+    if (value.trim().length < 2) {
+        void search(value);
         return;
     }
-    clearTimeout(timer);
     timer = setTimeout(() => search(value), 250);
 });
 
+// Une ressource choisie (ou collée depuis un lien) s'affiche dans le champ.
 watch(
-    () => [props.resourceType, props.baseUrl],
-    () => {
-        results.value = [];
-        if (model.value.trim().length >= 2) search(model.value);
+    () => props.picked,
+    (p) => {
+        if (p && p.label !== query.value) {
+            skipValue = p.label;
+            query.value = p.label;
+        }
+        if (p) {
+            open.value = false;
+            clearTimeout(timer);
+            controller?.abort();
+            loading.value = false;
+        }
     },
 );
 
-function select(item: ResourceResult) {
-    skipNext = true;
-    // L'identifiant exact (espaces finaux compris) est indispensable pour Celcat.
-    model.value = item.id;
+watch(
+    () => [resourceType.value, props.baseUrl],
+    () => {
+        if (skipTypeWatch) return;
+        results.value = [];
+        settledFor.value = "";
+        if (!props.picked && trimmed.value.length >= 2) void search(query.value);
+    },
+);
+
+function choose(item: ResourceResult) {
+    skipValue = item.label;
+    query.value = item.label;
     open.value = false;
     results.value = [];
+    emit("select", { id: item.id, label: item.label, sub: item.dept });
+}
+
+function setActive(i: number) {
+    if (!results.value.length) return;
+    active.value = (i + results.value.length) % results.value.length;
+    nextTick(() =>
+        document.getElementById(`opt-${active.value}`)?.scrollIntoView({ block: "nearest" }),
+    );
 }
 
 function onKeydown(e: KeyboardEvent) {
-    if (!open.value || !results.value.length) return;
     if (e.key === "ArrowDown") {
         e.preventDefault();
-        highlighted.value = (highlighted.value + 1) % results.value.length;
-    } else if (e.key === "ArrowUp") {
+        if (!showList.value) {
+            if (results.value.length) open.value = true;
+            else if (trimmed.value.length >= 2) void search(query.value);
+        } else setActive(active.value + 1);
+    } else if (e.key === "ArrowUp" && showList.value) {
         e.preventDefault();
-        highlighted.value =
-            (highlighted.value - 1 + results.value.length) % results.value.length;
-    } else if (e.key === "Enter" && highlighted.value >= 0) {
+        setActive(active.value - 1);
+    } else if (e.key === "Home" && showList.value) {
         e.preventDefault();
-        select(results.value[highlighted.value]!);
+        setActive(0);
+    } else if (e.key === "End" && showList.value) {
+        e.preventDefault();
+        setActive(results.value.length - 1);
+    } else if (e.key === "Enter" && showList.value && active.value >= 0) {
+        e.preventDefault();
+        choose(results.value[active.value]!);
     } else if (e.key === "Escape") {
-        open.value = false;
+        if (showList.value) {
+            e.preventDefault();
+            open.value = false;
+        } else if (query.value) {
+            e.preventDefault();
+            clearAll();
+        }
     }
 }
 
 function onBlur() {
-    // Laisse le temps au clic sur une suggestion d'être pris en compte.
-    setTimeout(() => (open.value = false), 150);
+    setTimeout(() => {
+        if (document.activeElement !== input.value) open.value = false;
+    }, 120);
+}
+
+function onFocus() {
+    if (!props.picked && results.value.length) open.value = true;
+}
+
+function clearAll() {
+    clearTimeout(timer);
+    controller?.abort();
+    if (props.picked) emit("clear");
+    skipValue = "";
+    query.value = "";
+    results.value = [];
+    open.value = false;
+    loading.value = false;
+    failed.value = false;
+    liveMessage.value = "";
+    input.value?.focus();
+}
+
+/** Lance une vraie recherche (exemples cliquables) sans attendre la saisie. */
+async function runExample(type: ResourceType, q: string) {
+    clearTimeout(timer);
+    if (props.picked) emit("clear");
+    if (resourceType.value !== type) {
+        skipTypeWatch = true;
+        resourceType.value = type;
+        await nextTick();
+        skipTypeWatch = false;
+    }
+    skipValue = q;
+    query.value = q;
+    input.value?.focus({ preventScroll: true });
+    void search(q);
+}
+
+function onType() {
+    if (props.picked) emit("clear");
+}
+
+function focusInput() {
+    input.value?.focus();
+}
+
+function reset() {
+    clearAll();
+}
+
+defineExpose({ runExample, focusInput, reset, query });
+
+/** Découpe un libellé pour mettre en gras la partie qui correspond à la saisie. */
+function parts(label: string): { text: string; hit: boolean }[] {
+    const term = trimmed.value.toLowerCase();
+    const i = term ? label.toLowerCase().indexOf(term) : -1;
+    if (i < 0) return [{ text: label, hit: false }];
+    return [
+        { text: label.slice(0, i), hit: false },
+        { text: label.slice(i, i + term.length), hit: true },
+        { text: label.slice(i + term.length), hit: false },
+    ].filter((p) => p.text);
 }
 
 onBeforeUnmount(() => {
@@ -116,72 +262,106 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div class="relative">
-        <label class="block">
-            <span
-                class="mb-2 block font-mono text-[11px] uppercase tracking-[0.25em] text-mist dark:text-smoke"
+    <div id="field">
+        <div class="field-top">
+            <label class="lbl" for="q">{{ current.field }}</label>
+            <fieldset>
+                <legend class="sr">Type de recherche</legend>
+                <div class="seg seg-s">
+                    <label v-for="t in TYPES" :key="t.value">
+                        <input
+                            v-model="resourceType"
+                            type="radio"
+                            name="resource-type"
+                            :value="t.value"
+                            @change="onType"
+                        />
+                        <span>{{ t.label }}</span>
+                    </label>
+                </div>
+            </fieldset>
+        </div>
+
+        <div class="search" :class="{ 'has-value': query.length > 0 }">
+            <UiIcon class="mag" name="search" :size="22" />
+            <input
+                id="q"
+                ref="input"
+                v-model="query"
+                type="text"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-controls="resource-list"
+                aria-describedby="q-help"
+                :aria-expanded="showList ? 'true' : 'false'"
+                :aria-activedescendant="showList && active >= 0 ? `opt-${active}` : undefined"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                enterkeyhint="search"
+                :placeholder="current.placeholder"
+                @keydown="onKeydown"
+                @focus="onFocus"
+                @blur="onBlur"
+            />
+            <span v-if="loading" class="spin" aria-hidden="true">
+                <UiIcon name="loader" :size="20" />
+            </span>
+            <button
+                v-if="query.length > 0"
+                class="clear"
+                type="button"
+                aria-label="Effacer la recherche"
+                @click="clearAll"
             >
-                {{ label }}
-            </span>
-            <span class="group relative flex bg-ink/[0.04] dark:bg-paper/[0.06]">
-                <span
-                    class="absolute inset-y-0 left-0 w-[3px] bg-transparent transition-colors group-focus-within:bg-signal"
-                />
-                <input
-                    v-model="model"
-                    type="text"
-                    autocomplete="off"
-                    role="combobox"
-                    :aria-expanded="open && results.length > 0"
-                    placeholder="Tape au moins 2 caractères, ex : OSIA"
-                    class="w-full bg-transparent px-4 py-3 text-sm outline-none placeholder:text-mist/60 dark:placeholder:text-smoke/50"
-                    @keydown="onKeydown"
-                    @focus="open = results.length > 0"
-                    @blur="onBlur"
-                />
-                <span
-                    v-if="loading"
-                    class="flex items-center pr-4 font-mono text-[11px] text-mist dark:text-smoke"
-                    >…</span
-                >
-            </span>
-        </label>
+                <UiIcon name="close" :size="18" />
+            </button>
+        </div>
+        <p id="q-help" class="sr">
+            Tape au moins deux lettres, puis utilise les flèches haut et bas et Entrée pour
+            choisir.
+        </p>
 
         <ul
-            v-if="open && results.length"
+            v-show="showList"
+            id="resource-list"
+            class="listbox"
             role="listbox"
-            class="absolute z-10 mt-1 max-h-72 w-full overflow-y-auto bg-paper shadow-lg ring-1 ring-ink/10 dark:bg-graphite dark:ring-paper/10"
+            :aria-label="`Résultats : ${current.label.toLowerCase()}`"
         >
             <li
-                v-for="(item, index) in results"
+                v-for="(item, i) in results"
+                :id="`opt-${i}`"
                 :key="item.id"
+                class="opt"
                 role="option"
-                :aria-selected="index === highlighted"
-                :class="[
-                    'cursor-pointer px-4 py-2 text-sm',
-                    index === highlighted
-                        ? 'bg-signal text-paper'
-                        : 'hover:bg-ink/[0.06] dark:hover:bg-paper/[0.08]',
-                ]"
-                @mousedown.prevent="select(item)"
+                :aria-selected="i === active ? 'true' : 'false'"
+                @mousedown.prevent
+                @mousemove="active = i"
+                @click="choose(item)"
             >
-                {{ item.label }}
-                <span
-                    v-if="item.dept"
-                    :class="[
-                        'block text-[11px]',
-                        index === highlighted ? 'text-paper/80' : 'text-mist dark:text-smoke',
-                    ]"
-                    >{{ item.dept }}</span
+                <span class="n"
+                    ><template v-for="(p, k) in parts(item.label)" :key="k"
+                        ><b v-if="p.hit">{{ p.text }}</b
+                        ><template v-else>{{ p.text }}</template></template
+                    ></span
                 >
+                <span v-if="item.dept" class="s">{{ item.dept }}</span>
             </li>
         </ul>
-        <p
-            v-else-if="open && !loading && model.trim().length >= 2 && !error"
-            class="mt-2 text-xs text-mist dark:text-smoke"
-        >
-            Aucun résultat.
+
+        <p v-if="showEmpty" class="empty">
+            Aucun résultat pour « {{ trimmed }} ». Essaie un code de groupe (ex. OSIA301A) ou
+            <button type="button" class="textbtn" @click="emit('open-paste')">
+                colle un lien Celcat</button
+            >.
         </p>
-        <p v-if="error" class="mt-2 text-xs text-signal">{{ error }}</p>
+        <p v-else-if="failed" class="empty" role="alert">
+            La recherche ne répond pas. Réessaie dans un instant, ou
+            <button type="button" class="textbtn" @click="emit('open-paste')">
+                colle un lien Celcat</button
+            >.
+        </p>
+        <p class="sr" role="status" aria-live="polite">{{ liveMessage }}</p>
     </div>
 </template>

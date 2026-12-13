@@ -1,0 +1,101 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "frontend/design/maquettes/index.html"
+        ],
+        "createdAt": "2026-12-13T12:18:09.580Z",
+        "reason": "Claude: comparison harness reuses the site's existing brand paper colour #F6F4EF from tailwind.config.js"
+      },
+      {
+        "rule": "italic-serif-display",
+        "value": "*",
+        "files": [
+          "frontend/design/maquettes/a-raffinee.html"
+        ],
+        "createdAt": "2026-12-13T12:20:40.628Z",
+        "reason": "Claude: maquette A keeps the site's existing editorial identity (italic Fraunces accent in the current hero)"
+      },
+      {
+        "rule": "overused-font",
+        "value": "fraunces",
+        "createdAt": "2026-12-13T12:20:40.657Z",
+        "reason": "Claude: Fraunces/Inter/Space Mono are the site's established typefaces (tailwind.config.js)"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-13T12:20:40.680Z",
+        "reason": "Claude: Fraunces/Inter/Space Mono are the site's established typefaces (tailwind.config.js)"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "frontend/design/maquettes/a-raffinee.html"
+        ],
+        "createdAt": "2026-12-13T12:20:40.705Z",
+        "reason": "Claude: flagged nodes are segmented-control fieldsets whose labels carry their own padding; verified visually in browser"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "frontend/design/maquettes/a-raffinee.html"
+        ],
+        "createdAt": "2026-12-13T12:42:51.107Z",
+        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (tailwind.config.js)"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "frontend/design/maquettes/b-outil.html"
+        ],
+        "createdAt": "2026-12-13T12:42:51.131Z",
+        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (tailwind.config.js)"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "frontend/design/maquettes/c-apercu.html"
+        ],
+        "createdAt": "2026-12-13T12:42:51.157Z",
+        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (tailwind.config.js)"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "frontend/design/maquettes/m1-depliee.html"
+        ],
+        "createdAt": "2026-12-13T12:42:51.181Z",
+        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (tailwind.config.js)"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "frontend/design/maquettes/m2-cote-a-cote.html"
+        ],
+        "createdAt": "2026-12-13T12:42:51.206Z",
+        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (tailwind.config.js)"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "frontend/design/maquettes/m3-vue-agenda.html"
+        ],
+        "createdAt": "2026-12-13T12:42:51.232Z",
+        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (tailwind.config.js)"
+      }
+    ]
+  }
+}

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Maquettes — Celcat → ICS</title>
+<style>
+  :root { --paper:#F6F4EF; --ink:#3B1C13; --mist:#6E655F; --signal:#0077B3; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:#E9E5DC; color:var(--ink); }
+  header { position:sticky; top:0; z-index:2; background:var(--paper); border-bottom:1px solid #0001;
+    padding:12px 20px; display:flex; flex-wrap:wrap; gap:12px 24px; align-items:center; }
+  h1 { font-size:15px; margin:0 12px 0 0; }
+  .group { display:flex; gap:4px; align-items:center; }
+  .group span { font:12px ui-monospace, monospace; text-transform:uppercase; letter-spacing:.08em; color:var(--mist); margin-right:4px; }
+  button { font:inherit; border:1px solid #0002; background:#fff; color:var(--ink); padding:6px 12px; min-height:36px; cursor:pointer; }
+  button[aria-pressed="true"] { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+  button:focus-visible { outline:2px solid var(--signal); outline-offset:2px; }
+  #pitch { padding:14px 20px 0; max-width:1200px; color:var(--mist); }
+  #pitch strong { color:var(--ink); }
+  main { display:flex; gap:24px; padding:16px 20px 40px; align-items:flex-start; overflow-x:auto; }
+  figure { margin:0; flex:none; }
+  figcaption { font:12px ui-monospace, monospace; color:var(--mist); margin-bottom:6px; }
+  .frame { background:#fff; box-shadow:0 1px 0 #0001, 0 8px 30px #0001; overflow:hidden; }
+  .desk { width:calc(1440px * var(--s)); height:calc(900px * var(--s)); }
+  .desk iframe { width:1440px; height:900px; transform:scale(var(--s)); transform-origin:0 0; border:0; }
+  .mob { width:390px; height:844px; }
+  .mob iframe { width:390px; height:844px; border:0; }
+  a { color:var(--signal); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Maquettes Celcat → ICS</h1>
+  <div class="group" role="group" aria-label="Maquette">
+    <span>Maquette</span>
+    <button data-m="a-raffinee" aria-pressed="true">A · Raffinée</button>
+    <button data-m="b-outil" aria-pressed="false">B · Outil d'abord</button>
+    <button data-m="c-apercu" aria-pressed="false">C · Aperçu agenda</button>
+    <button data-m="m1-depliee" aria-pressed="false">M1 · Dépliée</button>
+    <button data-m="m2-cote-a-cote" aria-pressed="false">M2 · Côte à côte</button>
+    <button data-m="m3-vue-agenda" aria-pressed="false">M3 · Vue agenda</button>
+  </div>
+  <div class="group" role="group" aria-label="État">
+    <span>État</span>
+    <button data-e="vide" aria-pressed="true">Vide</button>
+    <button data-e="recherche" aria-pressed="false">Recherche</button>
+    <button data-e="pret" aria-pressed="false">Lien prêt</button>
+    <button data-e="erreur" aria-pressed="false">Erreur</button>
+    <button data-e="semaine" aria-pressed="false">Semaine</button>
+  </div>
+  <div class="group" role="group" aria-label="Thème">
+    <span>Thème</span>
+    <button data-t="clair" aria-pressed="true">Clair</button>
+    <button data-t="sombre" aria-pressed="false">Sombre</button>
+  </div>
+  <a id="open" href="#" target="_blank" rel="noopener">Ouvrir en plein écran ↗</a>
+</header>
+<p id="pitch"></p>
+<main>
+  <figure><figcaption>Ordinateur · 1440 × 900 (réduit)</figcaption><div class="frame desk"><iframe id="desk" title="Maquette ordinateur"></iframe></div></figure>
+  <figure><figcaption>Téléphone · 390 × 844</figcaption><div class="frame mob"><iframe id="mob" title="Maquette téléphone"></iframe></div></figure>
+</main>
+<script>
+  const PITCH = {
+    "a-raffinee": "<strong>A · Raffinée</strong> — l'identité actuelle (serif éditorial, bleu de l'université) resserrée : le formulaire passe au premier écran, 2 étapes + un bloc Options, le résultat apparaît sous le bouton sur mobile.",
+    "b-outil": "<strong>B · Outil d'abord</strong> — une seule question au premier écran (« Quel est ton groupe ? ») et un grand champ ; le résultat se déploie dessous avec un gros bouton « Ajouter à mon agenda ». Tout le reste est rangé.",
+    "m1-depliee": "<strong>M1 · Dépliée</strong> — visuel de A, parcours de B en une colonne ; sous la carte de résultat, la bascule « Mon lien · Ma semaine » déplie l’agenda de C dans la page.",
+    "m2-cote-a-cote": "<strong>M2 · Côte à côte</strong> — visuel de A, premier écran de B ; une fois le groupe choisi, la carte passe à gauche et la semaine s’affiche à droite sur ordinateur (bouton « Voir ma semaine » sur mobile).",
+    "m3-vue-agenda": "<strong>M3 · Vue agenda</strong> — parcours de B intact ; « Voir mon emploi du temps » ouvre une vue agenda plein écran façon application (semaine / jour), partageable.",
+    "c-apercu": "<strong>C · Aperçu de l'agenda</strong> — on voit sa semaine avant de s'abonner : panneau de réglages à gauche, aperçu façon agenda à droite (vue jour sur mobile), barre d'action en bas."
+  };
+  const st = { m: "m1-depliee", e: "vide", t: "clair" };
+  const desk = document.getElementById("desk"), mob = document.getElementById("mob");
+  function fit() {
+    const avail = window.innerWidth - 390 - 24 - 40;
+    document.documentElement.style.setProperty("--s", Math.max(0.35, Math.min(0.75, avail / 1440)).toFixed(3));
+  }
+  function render() {
+    const url = `${st.m}.html?etat=${st.e}&theme=${st.t}`;
+    desk.src = url; mob.src = url;
+    document.getElementById("open").href = url;
+    document.getElementById("pitch").innerHTML = PITCH[st.m];
+    for (const [k, attr] of [["m","data-m"],["e","data-e"],["t","data-t"]])
+      document.querySelectorAll(`[${attr}]`).forEach(b => b.setAttribute("aria-pressed", b.getAttribute(attr) === st[k]));
+  }
+  document.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.m) st.m = b.dataset.m; if (b.dataset.e) st.e = b.dataset.e; if (b.dataset.t) st.t = b.dataset.t;
+    render();
+  }));
+  addEventListener("resize", fit); fit(); render();
+</script>
+</body>
+</html>

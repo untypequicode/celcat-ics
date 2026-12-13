@@ -2,123 +2,91 @@
 import { DEFAULT_COLORS } from "~/utils/defaultColors";
 
 const enabled = defineModel<boolean>("enabled", { required: true });
-const colors = defineModel<{ type: string; color: string }[]>("colors", {
-    required: true,
-});
+const colors = defineModel<{ type: string; color: string }[]>("colors", { required: true });
 
-const open = ref(false);
-
-function addColor() {
-    colors.value.push({ type: "", color: "#009DE0" });
+// Modifier une couleur signifie qu'on veut l'appliquer dans l'agenda.
+function touch() {
+    enabled.value = true;
 }
 
-function removeColor(index: number) {
+function add() {
+    colors.value.push({ type: "", color: "#8B5CF6" });
+    touch();
+    nextTick(() => {
+        const inputs = document.querySelectorAll<HTMLInputElement>(".crow .code");
+        inputs[inputs.length - 1]?.focus();
+    });
+}
+
+function remove(index: number) {
     colors.value.splice(index, 1);
+    touch();
 }
 
-function resetToDefaults() {
+function reset() {
     colors.value = JSON.parse(JSON.stringify(DEFAULT_COLORS));
 }
 </script>
 
 <template>
-    <div>
-        <button
-            type="button"
-            class="block w-full text-left"
-            @click="open = !open"
-        >
-            <FormStepHeading :number="4" title="Couleurs (Optionnel)">
-                <span
-                    class="font-mono text-xl leading-none text-mist dark:text-smoke"
-                >
-                    {{ open ? "−" : "+" }}
-                </span>
-            </FormStepHeading>
-        </button>
+    <section aria-labelledby="colors-h">
+        <h3 id="colors-h">Couleurs par type de cours</h3>
+        <p class="hint opts-intro">
+            Le type est celui que Celcat affiche (CM, TD, TP, Examen…), écrit exactement
+            pareil. L'aperçu de la semaine se recolore en direct.
+        </p>
 
-        <div
-            v-if="open"
-            class="space-y-6 border-l-[3px] border-ink/10 pl-5 dark:border-paper/10"
-        >
-            <label class="flex items-center gap-3 cursor-pointer">
+        <ul class="colors">
+            <li v-for="(row, i) in colors" :key="i" class="crow">
                 <input
-                    type="checkbox"
-                    v-model="enabled"
-                    class="h-4 w-4 accent-signal"
+                    v-model="row.color"
+                    type="color"
+                    :aria-label="`Couleur du type ${row.type || 'sans nom'}`"
+                    @input="touch"
                 />
-                <span class="text-sm font-medium"
-                    >Activer les couleurs personnalisées</span
+                <input
+                    v-model="row.type"
+                    class="code"
+                    type="text"
+                    spellcheck="false"
+                    autocomplete="off"
+                    placeholder="Type"
+                    :aria-label="`Type de cours, ligne ${i + 1}`"
+                    :aria-describedby="`crow-d-${i}`"
+                    @input="touch"
+                />
+                <p :id="`crow-d-${i}`" class="desc">{{ describeType(row.type) }}</p>
+                <button
+                    type="button"
+                    class="rm"
+                    :aria-label="`Retirer le type ${row.type || 'sans nom'}`"
+                    @click="remove(i)"
                 >
-            </label>
+                    <UiIcon name="trash" :size="20" />
+                </button>
+            </li>
+        </ul>
 
-            <div v-if="enabled" class="space-y-4">
-                <p class="text-xs text-mist dark:text-smoke">
-                    Seuls les types définis ci-dessous auront une couleur (le
-                    nom doit correspondre exactement au type Celcat, ex.
-                    « TD Machine »). Toutes les applications ne gèrent pas
-                    les couleurs par événement.
-                </p>
-
-                <div class="space-y-3">
-                    <!-- Remplacer le contenu du v-for par ceci -->
-                    <div
-                        v-for="(item, index) in colors"
-                        :key="index"
-                        class="flex gap-3 items-center"
-                    >
-                        <span
-                            class="group relative flex w-full bg-ink/[0.04] dark:bg-paper/[0.06]"
-                        >
-                            <span
-                                class="absolute inset-y-0 left-0 w-[3px] bg-transparent transition-colors group-focus-within:bg-signal"
-                            />
-                            <input
-                                v-model="item.type"
-                                type="text"
-                                placeholder="Ex: TD Machine"
-                                class="w-full bg-transparent px-4 py-3 text-sm outline-none placeholder:text-mist/60 dark:placeholder:text-smoke/50"
-                            />
-                        </span>
-
-                        <div
-                            class="relative flex shrink-0 items-center justify-center"
-                        >
-                            <input
-                                v-model="item.color"
-                                type="color"
-                                class="h-11 w-14 cursor-pointer appearance-none rounded border-0 bg-transparent p-0 outline-none"
-                            />
-                        </div>
-
-                        <button
-                            type="button"
-                            @click="removeColor(index)"
-                            class="p-2 text-mist transition-colors hover:text-signal dark:text-smoke"
-                            title="Supprimer"
-                        >
-                            ✕
-                        </button>
-                    </div>
-                </div>
-
-                <div class="flex gap-4 pt-2">
-                    <button
-                        type="button"
-                        @click="addColor"
-                        class="font-mono text-[11px] uppercase tracking-wide text-signal hover:underline"
-                    >
-                        + Ajouter un type
-                    </button>
-                    <button
-                        type="button"
-                        @click="resetToDefaults"
-                        class="font-mono text-[11px] uppercase tracking-wide text-mist hover:underline dark:text-smoke"
-                    >
-                        ↺ Réinitialiser par défaut
-                    </button>
-                </div>
-            </div>
+        <div class="color-actions">
+            <button type="button" class="btn btn-s" @click="add">
+                <UiIcon name="plus" :size="18" />
+                Ajouter un type
+            </button>
+            <button type="button" class="btn btn-s" @click="reset">
+                <UiIcon name="refresh" :size="18" />
+                Rétablir
+            </button>
         </div>
-    </div>
+
+        <label class="check">
+            <input v-model="enabled" type="checkbox" />
+            <span>
+                Appliquer ces couleurs dans mon agenda
+                <span class="hint hint-sub">
+                    Toutes les applications ne les affichent pas : Apple Calendrier le fait,
+                    Google Agenda souvent pas.
+                </span>
+            </span>
+        </label>
+    </section>
 </template>

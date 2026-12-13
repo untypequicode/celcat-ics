@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { HOME_PAGE } from "#shared/utils/pages";
+import { FAQ } from "~/utils/faq";
+
 const {
     mode,
     celcatUrl,
@@ -24,7 +27,14 @@ const {
     customColors,
 } = useCalendarForm();
 
-useSiteSeo();
+useSiteSeo({
+    path: HOME_PAGE.path,
+    title: HOME_PAGE.title,
+    description: HOME_PAGE.description,
+    dateModified: HOME_PAGE.lastmod,
+    home: true,
+    faq: FAQ,
+});
 </script>
 
 <template>

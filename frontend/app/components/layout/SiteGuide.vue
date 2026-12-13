@@ -45,6 +45,7 @@ const STEPS = [
                 </p>
             </li>
         </ol>
+        <LayoutSiteGuideLinks class="mt-10" label="Guides détaillés" />
     </section>
 
     <section

@@ -1,8 +1,48 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+const htmlCache = {
+  "cache-control":
+    "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+};
+
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   devtools: { enabled: true },
-  modules: ["@nuxtjs/tailwindcss"],
+  modules: ["@nuxtjs/tailwindcss", "@nuxt/fonts"],
+  // Polices auto-hébergées (téléchargées au build) avec métriques de
+  // repli ajustées pour limiter le décalage de mise en page (CLS).
+  fonts: {
+    defaults: { weights: [400], styles: ["normal"] },
+    families: [
+      // Aucun poids 400 chargé auparavant : les titres s'affichaient en 500.
+      { name: "Fraunces", provider: "google", weights: [500], styles: ["normal", "italic"], display: "swap" },
+      { name: "Inter", provider: "google", weights: [400, 500, 700], styles: ["normal"], display: "swap" },
+      { name: "Space Mono", provider: "google", weights: [400, 700], styles: ["normal"], display: "swap" },
+    ],
+  },
+  nitro: {
+    compressPublicAssets: true,
+  },
+  routeRules: {
+    "/_nuxt/**": {
+      headers: { "cache-control": "public, max-age=31536000, immutable" },
+    },
+    "/_fonts/**": {
+      headers: { "cache-control": "public, max-age=31536000, immutable" },
+    },
+    "/**": {
+      headers: {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "SAMEORIGIN",
+      },
+    },
+    // Pages HTML : cache court navigateur, plus long côté CDN.
+    "/": { headers: htmlCache },
+    "/google-agenda": { headers: htmlCache },
+    "/apple-calendrier": { headers: htmlCache },
+    "/outlook": { headers: htmlCache },
+    "/universite-de-bordeaux": { headers: htmlCache },
+  },
   css: ["~/assets/css/main.css"],
   app: {
     head: {
@@ -22,16 +62,6 @@ export default defineNuxtConfig({
         { name: "format-detection", content: "telephone=no" },
       ],
       link: [
-        { rel: "preconnect", href: "https://fonts.googleapis.com" },
-        {
-          rel: "preconnect",
-          href: "https://fonts.gstatic.com",
-          crossorigin: "",
-        },
-        {
-          rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,500;0,600;0,700;0,900;1,500;1,600&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap",
-        },
         // Icônes : favicon.ico (racine, détecté automatiquement par les
         // navigateurs) + version vectorielle + icône iOS + manifest PWA.
         { rel: "icon", href: "/favicon.ico", sizes: "48x48" },

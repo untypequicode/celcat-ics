@@ -1,7 +1,7 @@
 {
   "name": "Celcat → ICS",
   "short_name": "Celcat ICS",
-  "description": "Génère un lien de calendrier ICS à partir de ton emploi du temps Celcat.",
+  "description": "Synchronise ton emploi du temps Celcat (Université de Bordeaux et autres) avec Google Agenda, Apple Calendar ou Outlook. Gratuit, sans compte, mis à jour automatiquement.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F6F4EF",

@@ -32,6 +32,9 @@ import { REPO_URL } from "~/composables/useSiteSeo";
                     tes horaires sur la source officielle avant de te fier au
                     calendrier généré.
                 </p>
+                <LayoutSiteGuideLinks
+                    class="mt-8 [&_span]:text-paper/50 [&_a]:text-paper"
+                />
             </div>
 
             <div

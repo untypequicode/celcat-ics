@@ -3,6 +3,8 @@ import { DEFAULT_COLORS } from "~/utils/defaultColors";
 
 export type SourceMode = "url" | "manual";
 
+export type TokenState = "idle" | "loading" | "ready" | "error" | "unavailable";
+
 const DEFAULT_BASE_URL = "https://celcat.u-bordeaux.fr/calendar";
 
 const RESOURCE_TYPE_LABELS: Record<ResourceType, string> = {
@@ -123,6 +125,64 @@ export function useCalendarForm() {
   const cookie = ref("");
   const showAdvanced = ref(false);
 
+  // Cookie de session : le lien ne contient jamais le cookie en clair, mais un jeton chiffré par le
+  // serveur (POST /token), lié à l'instance Celcat. Il est demandé (après une courte pause de
+  // saisie) à chaque changement de cookie ou d'instance ; tant qu'il n'est pas prêt, il n'y a pas de lien.
+  const token = ref("");
+  const tokenState = ref<TokenState>("idle");
+  const tokenError = ref("");
+  let tokenTimer: ReturnType<typeof setTimeout> | undefined;
+  let tokenController: AbortController | undefined;
+
+  async function requestToken(cookieValue: string, base: string) {
+    tokenController = new AbortController();
+    try {
+      const res = await fetch(`${apiBaseUrl.value}/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cookie: cookieValue, base_url: base }),
+        signal: tokenController.signal,
+      });
+      if (res.status === 503) {
+        tokenState.value = "unavailable";
+        return;
+      }
+      if (!res.ok) {
+        tokenError.value =
+          (await res.text()).trim().slice(0, 200) || `Erreur ${res.status}`;
+        tokenState.value = "error";
+        return;
+      }
+      const data = (await res.json()) as { token?: string };
+      if (!data.token) throw new Error("réponse inattendue");
+      token.value = data.token;
+      tokenState.value = "ready";
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+      tokenError.value = "Le serveur est injoignable.";
+      tokenState.value = "error";
+    }
+  }
+
+  watch([cookie, baseUrl], ([c, b]) => {
+    clearTimeout(tokenTimer);
+    tokenController?.abort();
+    token.value = "";
+    tokenError.value = "";
+    const cookieValue = c.trim();
+    if (!cookieValue || !isHttpUrl(b)) {
+      tokenState.value = "idle";
+      return;
+    }
+    tokenState.value = "loading";
+    tokenTimer = setTimeout(() => void requestToken(cookieValue, b.trim()), 500);
+  });
+
+  /** Un cookie est saisi mais son jeton n'est pas (encore) disponible : pas de lien. */
+  const tokenPending = computed(
+    () => !!cookie.value.trim() && tokenState.value !== "ready",
+  );
+
   const resourceTypeLabel = computed(
     () => RESOURCE_TYPE_LABELS[resourceType.value],
   );
@@ -169,7 +229,7 @@ export function useCalendarForm() {
   );
 
   const canGenerate = computed(
-    () => errors.value.length === 0 && !!resourceId.value.trim(),
+    () => errors.value.length === 0 && !!resourceId.value.trim() && !tokenPending.value,
   );
 
   const copied = ref(false);
@@ -195,7 +255,7 @@ export function useCalendarForm() {
     if (baseUrl.value.trim()) params.set("base_url", baseUrl.value.trim());
     if (calendarName.value.trim())
       params.set("calendar_name", calendarName.value.trim());
-    if (cookie.value.trim()) params.set("cookie", cookie.value.trim());
+    if (cookie.value.trim()) params.set("token", token.value);
     if (withColors && useCustomColors.value) {
       const colorMap: Record<string, string> = {};
       for (const item of customColors.value) {
@@ -258,6 +318,8 @@ export function useCalendarForm() {
     futureDays,
     calendarName,
     cookie,
+    tokenState,
+    tokenError,
     showAdvanced,
     errors,
     pasteError,

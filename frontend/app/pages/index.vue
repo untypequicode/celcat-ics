@@ -19,6 +19,8 @@ const {
     futureDays,
     calendarName,
     cookie,
+    tokenState,
+    tokenError,
     pasteError,
     baseUrlError,
     daysError,
@@ -305,6 +307,8 @@ const detectedHost = computed(() => {
                     :paste-error="pasteError"
                     :base-url-error="baseUrlError"
                     :days-error="daysError"
+                    :token-state="tokenState"
+                    :token-error="tokenError"
                 />
             </div>
         </div>

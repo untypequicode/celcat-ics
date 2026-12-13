@@ -1,9 +1,9 @@
 use axum::{
-    extract::{ConnectInfo, Query, Request, State},
+    extract::{ConnectInfo, DefaultBodyLimit, Query, Request, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     middleware::Next,
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
     Router,
 };
 use chrono::{Duration, NaiveDate, Utc};
@@ -17,6 +17,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use store::{BlockStore, KeyLocks};
+use token::TokenKey;
 use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
 use tower_http::cors::{Any, CorsLayer};
@@ -24,6 +25,12 @@ use tracing::{error, info, warn};
 
 mod celcat;
 mod store;
+mod token;
+
+/// Taille maximale du corps de `POST /token` (un cookie fait quelques centaines d'octets).
+const TOKEN_BODY_LIMIT: usize = 8 * 1024;
+/// Longueur maximale d'un cookie accepté par `POST /token`.
+const MAX_COOKIE_LEN: usize = 4096;
 
 #[derive(Deserialize, Clone)]
 pub struct Config {
@@ -74,6 +81,8 @@ pub struct Config {
     pub allowed_base_hosts: Option<String>,
     #[serde(default = "default_cors")]
     pub cors_origins: String,
+    /// Clé de 32 octets (hex ou base64) qui chiffre les jetons de cookie (`POST /token`). Absente = jetons désactivés.
+    pub token_secret: Option<String>,
 }
 
 fn default_base_url() -> String {
@@ -172,6 +181,8 @@ pub struct AppState {
     pub request_sem: Arc<Semaphore>,
     /// Compteurs de /resources par IP (fenêtre fixe d'une minute).
     pub rate: Cache<String, Arc<AtomicU32>>,
+    /// Clé des jetons de cookie (`None` : `/token` répond 503).
+    pub token_key: Option<TokenKey>,
 }
 
 #[derive(Deserialize)]
@@ -186,7 +197,11 @@ struct CalendarQuery {
     /// Fenêtre glissante : nombre de jours après aujourd'hui (utilisé si `end` est absent).
     future_days: Option<i64>,
     base_url: Option<String>,
+    /// Obsolète (le cookie apparaît en clair dans l'URL), conservé pour les abonnements existants :
+    /// préférer `token`, obtenu via `POST /token`.
     cookie: Option<String>,
+    /// Cookie de session chiffré par `POST /token`, lié au `base_url`.
+    token: Option<String>,
     calendar_name: Option<String>,
     #[serde(default = "default_disposition")]
     disposition: String,
@@ -254,29 +269,7 @@ async fn main() -> anyhow::Result<()> {
     let mut config: Config = envy::from_env()?;
     config.validate()?;
 
-    let mut trusted: HashSet<String> = config
-        .allowed_base_hosts
-        .as_deref()
-        .unwrap_or("")
-        .split(',')
-        .map(normalize_host)
-        .collect();
-    if let Some(h) = reqwest::Url::parse(config.celcat_base_url.trim())
-        .ok()
-        .and_then(|u| u.host_str().map(normalize_host))
-    {
-        trusted.insert(h);
-    }
-    trusted.remove("");
-
-    let http_client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(
-            config.request_timeout_seconds,
-        ))
-        .connect_timeout(std::time::Duration::from_secs(5))
-        .redirect(reqwest::redirect::Policy::none())
-        .dns_resolver(Arc::new(PublicOnlyResolver { trusted }))
-        .build()?;
+    let http_client = build_http_client(&config)?;
 
     let cache_dir = config
         .cache_dir
@@ -302,9 +295,97 @@ async fn main() -> anyhow::Result<()> {
         }
     );
 
+    let token_key = match config.token_secret.as_deref().map(str::trim) {
+        Some(secret) if !secret.is_empty() => {
+            Some(TokenKey::parse(secret).map_err(anyhow::Error::msg)?)
+        }
+        _ => None,
+    };
+    if token_key.is_none() {
+        warn!("TOKEN_SECRET non défini : l'option « cookie de session » par jeton est désactivée");
+    }
     let secs = std::time::Duration::from_secs;
-    let state = Arc::new(AppState {
-        config: config.clone(),
+    let state = build_state(config.clone(), http_client, blocks, token_key);
+
+    // Purge périodique du cache disque (fichiers expirés, orphelins, excédent).
+    {
+        let state = state.clone();
+        tokio::spawn(async move {
+            let mut tick =
+                tokio::time::interval_at(tokio::time::Instant::now() + secs(3_600), secs(3_600));
+            loop {
+                tick.tick().await;
+                state.blocks.purge_disk().await;
+            }
+        });
+    }
+
+    let app = build_router(state.clone(), &config);
+
+    let addr = config.bind_addr.trim().to_string();
+    let listener = TcpListener::bind(&addr).await?;
+    info!("Serveur démarré sur http://{}", addr);
+
+    // Arrêt borné : Docker envoie SIGKILL après 10 s, on abandonne les connexions lentes avant.
+    let stop = Arc::new(tokio::sync::Notify::new());
+    let stop_rx = stop.clone();
+    let server = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(async move { stop_rx.notified().await });
+    let server = std::future::IntoFuture::into_future(server);
+    tokio::pin!(server);
+    tokio::select! {
+        r = &mut server => r?,
+        _ = async {
+            shutdown_signal().await;
+            stop.notify_one();
+            tokio::time::sleep(secs(8)).await;
+        } => warn!("Arrêt forcé : des connexions étaient encore ouvertes"),
+    }
+
+    Ok(())
+}
+
+/// Client HTTP vers Celcat : sans redirection, et dont le résolveur DNS refuse les adresses non publiques.
+fn build_http_client(config: &Config) -> anyhow::Result<reqwest::Client> {
+    let mut trusted: HashSet<String> = config
+        .allowed_base_hosts
+        .as_deref()
+        .unwrap_or("")
+        .split(',')
+        .map(normalize_host)
+        .collect();
+    if let Some(h) = reqwest::Url::parse(config.celcat_base_url.trim())
+        .ok()
+        .and_then(|u| u.host_str().map(normalize_host))
+    {
+        trusted.insert(h);
+    }
+    trusted.remove("");
+
+    Ok(reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(
+            config.request_timeout_seconds,
+        ))
+        .connect_timeout(std::time::Duration::from_secs(5))
+        .redirect(reqwest::redirect::Policy::none())
+        .dns_resolver(Arc::new(PublicOnlyResolver { trusted }))
+        .build()?)
+}
+
+fn build_state(
+    config: Config,
+    http_client: reqwest::Client,
+    blocks: BlockStore,
+    token_key: Option<TokenKey>,
+) -> Arc<AppState> {
+    let secs = std::time::Duration::from_secs;
+    Arc::new(AppState {
+        fetch_sem: Semaphore::new(config.max_parallel_fetches),
+        request_sem: Arc::new(Semaphore::new(config.max_concurrent_requests)),
+        config,
         http_client,
         blocks,
         locks: KeyLocks::default(),
@@ -329,27 +410,15 @@ async fn main() -> anyhow::Result<()> {
             .max_capacity(2_000)
             .time_to_live(secs(3_600))
             .build(),
-        fetch_sem: Semaphore::new(config.max_parallel_fetches),
-        request_sem: Arc::new(Semaphore::new(config.max_concurrent_requests)),
         rate: Cache::builder()
             .max_capacity(50_000)
             .time_to_live(secs(60))
             .build(),
-    });
+        token_key,
+    })
+}
 
-    // Purge périodique du cache disque (fichiers expirés, orphelins, excédent).
-    {
-        let state = state.clone();
-        tokio::spawn(async move {
-            let mut tick =
-                tokio::time::interval_at(tokio::time::Instant::now() + secs(3_600), secs(3_600));
-            loop {
-                tick.tick().await;
-                state.blocks.purge_disk().await;
-            }
-        });
-    }
-
+fn build_router(state: Arc<AppState>, config: &Config) -> Router {
     let cors = if config.cors_origins.trim() == "*" {
         CorsLayer::new()
             .allow_origin(Any)
@@ -382,12 +451,16 @@ async fn main() -> anyhow::Result<()> {
             "/resources",
             get(resources_handler).layer(axum::middleware::from_fn(resources_deadline)),
         )
+        .route(
+            "/token",
+            post(token_handler).layer(DefaultBodyLimit::max(TOKEN_BODY_LIMIT)),
+        )
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             limit_concurrency,
         ));
 
-    let app = Router::new()
+    Router::new()
         .route("/", get(root_handler))
         .route("/health", get(health_handler))
         .merge(api)
@@ -395,32 +468,7 @@ async fn main() -> anyhow::Result<()> {
         // `Disallow` dans un robots.txt : Google Agenda le respecte et refuserait les abonnements.
         .layer(axum::middleware::map_response(common_headers))
         .layer(cors)
-        .with_state(state);
-
-    let addr = config.bind_addr.trim().to_string();
-    let listener = TcpListener::bind(&addr).await?;
-    info!("Serveur démarré sur http://{}", addr);
-
-    // Arrêt borné : Docker envoie SIGKILL après 10 s, on abandonne les connexions lentes avant.
-    let stop = Arc::new(tokio::sync::Notify::new());
-    let stop_rx = stop.clone();
-    let server = axum::serve(
-        listener,
-        app.into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .with_graceful_shutdown(async move { stop_rx.notified().await });
-    let server = std::future::IntoFuture::into_future(server);
-    tokio::pin!(server);
-    tokio::select! {
-        r = &mut server => r?,
-        _ = async {
-            shutdown_signal().await;
-            stop.notify_one();
-            tokio::time::sleep(secs(8)).await;
-        } => warn!("Arrêt forcé : des connexions étaient encore ouvertes"),
-    }
-
-    Ok(())
+        .with_state(state)
 }
 
 async fn shutdown_signal() {
@@ -505,7 +553,8 @@ async fn root_handler() -> axum::Json<serde_json::Value> {
     axum::Json(serde_json::json!({
         "name": "celcat-to-ics (Rust)",
         "calendar_endpoint": "/calendar.ics",
-        "resources_endpoint": "/resources?resource_type=group&q=..."
+        "resources_endpoint": "/resources?resource_type=group&q=...",
+        "token_endpoint": "POST /token"
     }))
 }
 
@@ -707,6 +756,81 @@ fn client_ip(headers: &HeaderMap, peer: SocketAddr) -> IpAddr {
         .unwrap_or(peer.ip())
 }
 
+/// Limite par IP (fenêtre fixe d'une minute, `RESOURCES_RATE_PER_MINUTE`) ; `scope` sépare les compteurs.
+async fn check_rate(
+    state: &AppState,
+    scope: &str,
+    headers: &HeaderMap,
+    peer: SocketAddr,
+) -> Result<(), ApiError> {
+    let counter = state
+        .rate
+        .get_with(format!("{}|{}", scope, client_ip(headers, peer)), async {
+            Arc::new(AtomicU32::new(0))
+        })
+        .await;
+    if counter.fetch_add(1, Ordering::Relaxed) >= state.config.resources_rate_per_minute {
+        let mut res = (
+            StatusCode::TOO_MANY_REQUESTS,
+            "Trop de requêtes, réessayez dans une minute.",
+        )
+            .into_response();
+        res.headers_mut()
+            .insert(header::RETRY_AFTER, HeaderValue::from_static("60"));
+        return Err(ApiError(Box::new(res)));
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+struct TokenRequest {
+    cookie: String,
+    base_url: Option<String>,
+}
+
+/// `POST /token` : chiffre un cookie de session pour qu'il n'apparaisse pas en clair dans l'URL du
+/// calendrier. Ni le cookie ni le jeton ne sont jamais journalisés.
+async fn token_handler(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<axum::Json<TokenRequest>, axum::extract::rejection::JsonRejection>,
+) -> Result<Response, ApiError> {
+    let plain = |e: HttpError| ApiError(Box::new(e.into_response()));
+    let Some(key) = state.token_key.as_ref() else {
+        return Err(plain((
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Les jetons de cookie ne sont pas activés sur ce serveur (TOKEN_SECRET non défini)"
+                .into(),
+        )));
+    };
+    check_rate(&state, "token", &headers, peer).await?;
+    let axum::Json(req) = body.map_err(|e| {
+        plain((
+            e.status(),
+            "Corps JSON invalide (attendu : {\"cookie\": \"...\", \"base_url\": \"...\"})".into(),
+        ))
+    })?;
+    let cookie = req.cookie.trim();
+    if cookie.is_empty() {
+        return Err(plain((StatusCode::BAD_REQUEST, "cookie est requis".into())));
+    }
+    if cookie.len() > MAX_COOKIE_LEN {
+        return Err(plain((StatusCode::BAD_REQUEST, "cookie trop long".into())));
+    }
+    let base_url = resolve_base_url(&state, req.base_url).map_err(plain)?;
+    let token = key.seal(cookie, &base_url).map_err(|_| {
+        plain((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Impossible de créer le jeton".into(),
+        ))
+    })?;
+    let mut res = axum::Json(serde_json::json!({ "token": token })).into_response();
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Ok(res)
+}
+
 async fn resources_handler(
     State(state): State<Arc<AppState>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -733,22 +857,7 @@ async fn resources_handler(
     }
 
     // Seules les recherches qui sollicitent Celcat sont limitées par IP.
-    let counter = state
-        .rate
-        .get_with(client_ip(&headers, peer).to_string(), async {
-            Arc::new(AtomicU32::new(0))
-        })
-        .await;
-    if counter.fetch_add(1, Ordering::Relaxed) >= state.config.resources_rate_per_minute {
-        let mut res = (
-            StatusCode::TOO_MANY_REQUESTS,
-            "Trop de recherches, réessayez dans une minute.",
-        )
-            .into_response();
-        res.headers_mut()
-            .insert(header::RETRY_AFTER, HeaderValue::from_static("60"));
-        return Err(ApiError(Box::new(res)));
-    }
+    check_rate(&state, "resources", &headers, peer).await?;
     if state.celcat_down.get(&base_url).await.is_some() {
         return Err(plain((
             StatusCode::SERVICE_UNAVAILABLE,
@@ -877,10 +986,30 @@ async fn calendar_handler(
     // Le cookie est facultatif : Celcat répond sans session pour les instances publiques. Celui du
     // serveur n'est envoyé qu'à l'instance configurée, jamais à un `base_url` choisi par l'appelant.
     let configured = state.config.celcat_base_url.trim().trim_end_matches('/');
-    let cookie = match params.cookie.filter(|c| !c.trim().is_empty()) {
-        Some(c) => c,
-        None if base_url == configured => state.config.celcat_cookie.clone().unwrap_or_default(),
-        None => String::new(),
+    let token = params.token.filter(|t| !t.trim().is_empty());
+    let legacy_cookie = params.cookie.filter(|c| !c.trim().is_empty());
+    let cookie = match (token, legacy_cookie) {
+        // Le jeton est lié à l'instance : un jeton émis pour une autre `base_url` est refusé.
+        (Some(t), _) => match state.token_key.as_ref() {
+            Some(key) => key.open(&t, &base_url).map_err(|_| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    "Jeton invalide ou émis pour une autre instance : générez de nouveau le lien dans l'interface".to_string(),
+                )
+            })?,
+            None => {
+                return Err((
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "Les jetons de cookie ne sont pas activés sur ce serveur".into(),
+                ))
+            }
+        },
+        // Obsolète : le cookie en clair dans l'URL n'est conservé que pour les abonnements existants.
+        (None, Some(c)) => c,
+        (None, None) if base_url == configured => {
+            state.config.celcat_cookie.clone().unwrap_or_default()
+        }
+        (None, None) => String::new(),
     };
     let cookie = cookie.trim().to_string();
 
@@ -1029,6 +1158,9 @@ fn build_response(
 
     (headers, out.ics.clone()).into_response()
 }
+
+#[cfg(test)]
+mod http_tests;
 
 #[cfg(test)]
 mod tests {

@@ -16,6 +16,8 @@ const props = defineProps<{
     pasteError: string;
     baseUrlError: string;
     daysError: string;
+    tokenState: "idle" | "loading" | "ready" | "error" | "unavailable";
+    tokenError: string;
 }>();
 
 // Les champs numériques passent par du texte : une saisie vide reste invalide
@@ -36,6 +38,10 @@ defineExpose({
         nextTick(() => setTimeout(() => pasteEl.value?.focus(), 60));
     },
 });
+
+const cookieDescribe = computed(() =>
+    props.tokenState === "error" || props.tokenState === "unavailable" ? "cookie-err" : "cookie-h",
+);
 
 const pasteDescribe = computed(() => (props.pasteError ? "paste-err" : "paste-msg"));
 </script>
@@ -170,15 +176,31 @@ const pasteDescribe = computed(() => (props.pasteError ? "paste-err" : "paste-ms
                             autocomplete="off"
                             spellcheck="false"
                             placeholder="cle1=valeur1; cle2=valeur2"
-                            aria-describedby="cookie-h"
+                            :aria-invalid="tokenState === 'error' || tokenState === 'unavailable' ? 'true' : 'false'"
+                            :aria-describedby="cookieDescribe"
                         />
+                        <p v-if="tokenState === 'unavailable'" id="cookie-err" class="err">
+                            <UiIcon name="alert" :size="16" />
+                            <span>
+                                Option indisponible sur ce serveur. Vide ce champ pour récupérer
+                                ton lien.
+                            </span>
+                        </p>
+                        <p v-else-if="tokenState === 'error'" id="cookie-err" class="err">
+                            <UiIcon name="alert" :size="16" />
+                            <span>{{ tokenError }}</span>
+                        </p>
+                        <p v-else-if="tokenState === 'loading'" class="hint" role="status">
+                            Sécurisation du cookie…
+                        </p>
                         <p id="cookie-h" class="hint">
                             Inutile pour la plupart des Celcat publics : à fournir seulement si
                             le tien exige une connexion. Tu le trouves dans l'en-tête
                             <code class="mono">Cookie</code> de la requête
                             <code class="mono">GetCalendarData</code> (outils développeur, onglet
-                            Réseau). <strong>Il est inclus dans le lien généré : ne partage
-                            jamais ce lien.</strong>
+                            Réseau). Le lien généré ne contient pas ton cookie, mais un jeton
+                            chiffré. <strong>Quiconque a ce lien peut tout de même lire ce
+                            calendrier : ne le partage jamais.</strong>
                         </p>
                     </section>
                 </div>

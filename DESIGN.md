@@ -202,7 +202,7 @@ Une palette de papier et d'encre, à un seul accent bleu, avec la polychromie co
 
 **The Ink Inversion Rule.** L'état sélectionné ou survolé d'un contrôle carré est l'inversion encre/papier (fond ink, texte paper), pas une teinte d'accent.
 
-**The Course Colour Rule.** Les couleurs de cours vivent uniquement dans l'aperçu de la semaine et dans les pastilles de l'option « Couleurs par type de cours ». Leur texte est choisi automatiquement (blanc ou graphite) pour atteindre au moins 4,5:1 sur la teinte, et chaque bloc porte un filet noir à 30 % pour tenir sur les deux fonds.
+**The Course Colour Rule.** Les couleurs de cours vivent uniquement dans l'aperçu de la semaine et dans les pastilles de l'option « Couleurs par type de cours ». Leur texte est choisi automatiquement (blanc ou graphite) pour atteindre au moins 4,5:1 sur la teinte, et chaque bloc porte un filet noir à 30 % pour tenir sur les deux fonds. Palette par défaut (`frontend/app/utils/defaultColors.ts`), tirée du monde papier/encre : Cours/TD bleu signal #009DE0, Cours ocre #E8A33D, TD Machine sauge #6DBE8C, TP bleu profond #1F6F9F, QCM brique #C8402E, DS rouge sombre #9E2F22 ; une ligne ajoutée à la main part en brun neutre #8C7B6B. Jamais de violet ni de teintes Tailwind génériques. Les couleurs voyagent dans le paramètre `colors` du lien : changer la palette ne touche que les nouveaux liens.
 
 ## Typography
 
@@ -334,7 +334,3 @@ La preuve que le lien marche : la vraie semaine de l'étudiant, lue depuis le m�
 - **Don't** utiliser les couleurs de cours ailleurs que dans l'aperçu et l'option de couleurs.
 - **Don't** faire apparaître le titre principal en fondu d'opacité.
 - **Don't** utiliser la bordure en pointillés hors des états en attente ou vides.
-
-## Open Items
-
-- **Couleurs de cours par défaut.** Les teintes par défaut de `frontend/app/utils/defaultColors.ts` sont des teintes Tailwind standard (émeraude, ambre, violet, rouges), en dehors du monde papier/encre/bleu, à l'exception de Cours/TD en bleu signal. Elles sont conservées pour l'instant parce qu'elles sont écrites dans les liens d'agenda déjà distribués aux utilisateurs ; les changer modifierait les agendas existants. Ce n'est pas une règle du système : une future palette de cours devra être choisie délibérément et migrée avec précaution.

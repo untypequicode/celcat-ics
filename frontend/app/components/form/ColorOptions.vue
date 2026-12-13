@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DEFAULT_COLORS } from "~/utils/defaultColors";
+import { DEFAULT_COLORS, NEW_ROW_COLOR } from "~/utils/defaultColors";
 
 const enabled = defineModel<boolean>("enabled", { required: true });
 const colors = defineModel<{ type: string; color: string }[]>("colors", { required: true });
@@ -10,7 +10,7 @@ function touch() {
 }
 
 function add() {
-    colors.value.push({ type: "", color: "#8B5CF6" });
+    colors.value.push({ type: "", color: NEW_ROW_COLOR });
     touch();
     nextTick(() => {
         const inputs = document.querySelectorAll<HTMLInputElement>(".crow .code");

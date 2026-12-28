@@ -9,6 +9,8 @@ const font = (name, cssVariable, weights, styles, fallbacks) => ({
   styles,
   subsets: ["latin", "latin-ext"],
   fallbacks,
+  // Remplacées par src/styles/fallbacks.css, qui couvre aussi Android et Linux.
+  optimizedFallbacks: false,
 });
 
 // Site entièrement statique : le serveur Rust (backend/) sert les fichiers de dist/.
@@ -21,11 +23,11 @@ export default defineConfig({
   compressHTML: true,
   build: { format: "file", inlineStylesheets: "never" },
   integrations: [preact()],
-  // Polices téléchargées à la construction, avec des métriques de repli ajustées (CLS).
+  // Polices téléchargées à la construction.
   fonts: [
-    font("Fraunces", "--font-serif", [500], ["normal", "italic"], ["Georgia", "serif"]),
-    font("Inter", "--font-sans", [400, 500, 700], ["normal"], ["system-ui", "sans-serif"]),
-    font("Space Mono", "--font-mono", [400, 700], ["normal"], ["ui-monospace", "monospace"]),
+    font("Fraunces", "--font-serif", [500], ["normal", "italic"], ["Fraunces Times", "Fraunces Georgia", "Fraunces Noto", "serif"]),
+    font("Inter", "--font-sans", [400, 500, 700], ["normal"], ["Inter Arial", "Inter Noto", "system-ui", "sans-serif"]),
+    font("Space Mono", "--font-mono", [400, 700], ["normal"], ["Space Mono Courier", "ui-monospace", "monospace"]),
   ],
   devToolbar: { enabled: false },
   vite: {

@@ -1,0 +1,52 @@
+/* Polices de secours affichées pendant le chargement, ajustées aux dimensions des vraies : le texte
+   ne change pas de taille quand elles arrivent. Astro n'en génère qu'une par famille (Times, Arial,
+   Courier), absente d'Android et de Linux. */
+@font-face {
+  font-family: "Fraunces Times";
+  src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif");
+  size-adjust: 115.446%;
+  ascent-override: 84.7148%;
+  descent-override: 22.0882%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Fraunces Georgia";
+  src: local("Georgia");
+  size-adjust: 105.204%;
+  ascent-override: 92.9623%;
+  descent-override: 24.2386%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Fraunces Noto";
+  src: local("Noto Serif"), local("NotoSerif-Regular");
+  size-adjust: 97.5052%;
+  ascent-override: 100.302%;
+  descent-override: 26.1525%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Arial";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  size-adjust: 107.119%;
+  ascent-override: 90.4365%;
+  descent-override: 22.518%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Noto";
+  src: local("Noto Sans"), local("NotoSans-Regular");
+  size-adjust: 100.747%;
+  ascent-override: 96.1571%;
+  descent-override: 23.9423%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Space Mono Courier";
+  src: local("Courier New"), local("CourierNewPSMT"), local("Liberation Mono"), local("Roboto Mono"),
+    local("Noto Sans Mono");
+  size-adjust: 101.983%;
+  ascent-override: 109.822%;
+  descent-override: 35.3979%;
+  line-gap-override: 0%;
+}

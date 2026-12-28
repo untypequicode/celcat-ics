@@ -94,7 +94,8 @@ export default function TimeChart({ title, note, days, series, kind }: Props) {
         aria-label={`${title}. Flèches gauche et droite pour lire chaque jour ; valeurs aussi dans le tableau par jour.`}
         onPointerMove={point}
         onPointerDown={point}
-        onPointerLeave={() => (at.value = null)}
+        // Au doigt, la bulle reste affichée une fois le doigt levé.
+        onPointerLeave={(e) => e.pointerType === "mouse" && (at.value = null)}
         onKeyDown={key}
         onBlur={() => (at.value = null)}
       >

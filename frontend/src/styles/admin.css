@@ -11,7 +11,7 @@
 .stats h1 {
   font: 500 clamp(1.875rem, 7vw, 2.75rem) / 1.08 var(--font-serif);
 }
-.stats h2 {
+.stats h2:not(.sr) {
   margin-top: 56px;
   padding-top: 28px;
   border-top: 1px solid var(--line);

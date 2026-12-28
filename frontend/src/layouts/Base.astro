@@ -2,6 +2,7 @@
 import { Font } from "astro:assets";
 import Icon from "../components/Icon.tsx";
 import { REPO_URL } from "../lib/pages.ts";
+import "../styles/fallbacks.css";
 import "../styles/reset.css";
 import "../styles/main.css";
 
@@ -28,8 +29,9 @@ const { title } = Astro.props;
         document.documentElement.classList.toggle("dark", dark);
       })();
     </script>
-    <Font cssVariable="--font-serif" />
-    <Font cssVariable="--font-sans" />
+    {/* Préchargées : ce sont les polices du premier écran (évite que le titre change de taille). */}
+    <Font cssVariable="--font-serif" preload={[{ subset: "latin" }]} />
+    <Font cssVariable="--font-sans" preload={[{ subset: "latin", weight: 400 }]} />
     <Font cssVariable="--font-mono" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#F6F4EF" media="(prefers-color-scheme: light)" />

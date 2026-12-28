@@ -159,6 +159,7 @@ function Dashboard({ report, period }: { report: Report; period: number }) {
 
   return (
     <>
+      <h2 class="sr">Sur la période</h2>
       <dl class="tiles">
         <Tile label="Nouveaux liens" value={number.format(sum(days, "new_links"))} />
         <Tile label="Lectures par des agendas" value={number.format(reads)} />

@@ -285,7 +285,8 @@ export default function WeekPreview({ url, from, to, colors, open, onHide }: Pro
             ),
           )}
           {panel && (
-            <li
+            <li>
+<div
               id="more-pop"
               class={`more-pop${index >= 3 ? " end" : ""}`}
               role="dialog"
@@ -320,7 +321,8 @@ export default function WeekPreview({ url, from, to, colors, open, onHide }: Pro
                   </li>
                 ))}
               </ul>
-            </li>
+            </div>
+</li>
           )}
         </ol>
       </div>

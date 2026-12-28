@@ -191,8 +191,10 @@ h3 {
   background: var(--blue-big);
   display: block;
 }
-.brand:hover {
-  color: var(--blue);
+@media (hover: hover) {
+  .brand:hover {
+    color: var(--blue);
+  }
 }
 .theme-btn {
   width: 44px;
@@ -204,9 +206,11 @@ h3 {
   color: var(--ink);
   transition: background-color 0.15s, color 0.15s;
 }
-.theme-btn:hover {
-  background: var(--ink);
-  color: var(--paper);
+@media (hover: hover) {
+  .theme-btn:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
 }
 .theme-btn:active {
   transform: translateY(1px);
@@ -353,8 +357,10 @@ h1.hero-h em,
   font-weight: 400;
   opacity: 1;
 }
-.search input:hover {
-  border-color: var(--blue);
+@media (hover: hover) {
+  .search input:hover {
+    border-color: var(--blue);
+  }
 }
 .search input:focus-visible {
   border-color: var(--focus);
@@ -374,9 +380,11 @@ h1.hero-h em,
   border: 0;
   color: var(--muted);
 }
-.clear:hover {
-  color: var(--ink);
-  background: var(--tint);
+@media (hover: hover) {
+  .clear:hover {
+    color: var(--ink);
+    background: var(--tint);
+  }
 }
 .spin {
   position: absolute;
@@ -430,8 +438,10 @@ h1.hero-h em,
   font-size: 0.8125rem;
   color: var(--muted);
 }
-.opt:hover {
-  background: var(--paper-2);
+@media (hover: hover) {
+  .opt:hover {
+    background: var(--paper-2);
+  }
 }
 .opt[aria-selected="true"] {
   background: var(--ink);
@@ -458,8 +468,10 @@ h1.hero-h em,
   min-height: 44px;
   font-weight: 500;
 }
-.textbtn:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .textbtn:hover {
+    color: var(--ink);
+  }
 }
 
 .chips {
@@ -485,9 +497,11 @@ h1.hero-h em,
   font-size: 0.9375rem;
   transition: background-color 0.15s, color 0.15s;
 }
-.chip:hover {
-  background: var(--ink);
-  color: var(--paper);
+@media (hover: hover) {
+  .chip:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
 }
 .chip:active {
   transform: translateY(1px);
@@ -600,8 +614,10 @@ fieldset {
 .seg label + label span {
   border-left: 1px solid var(--line);
 }
-.seg input:hover + span {
-  background: var(--paper-2);
+@media (hover: hover) {
+  .seg input:hover + span {
+    background: var(--paper-2);
+  }
 }
 .seg input:checked + span {
   background: var(--ink);
@@ -656,8 +672,10 @@ input:checked + span .reco {
   color: var(--muted);
   opacity: 1;
 }
-.in:hover {
-  border-color: var(--blue);
+@media (hover: hover) {
+  .in:hover {
+    border-color: var(--blue);
+  }
 }
 .in:focus-visible {
   outline: 3px solid var(--focus);
@@ -709,9 +727,11 @@ input:checked + span .reco {
   transition: background-color 0.15s, color 0.15s, border-color 0.15s,
     transform 0.1s;
 }
-.btn:hover {
-  background: var(--ink);
-  color: var(--paper);
+@media (hover: hover) {
+  .btn:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
 }
 .btn:active {
   transform: translateY(1px);
@@ -727,10 +747,12 @@ input:checked + span .reco {
   color: var(--on-blue);
   min-height: 64px;
 }
-.btn-cta:hover {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+@media (hover: hover) {
+  .btn-cta:hover {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
 }
 .btn-cta .two {
   text-align: left;
@@ -855,8 +877,10 @@ input:checked + span .reco {
   border: 0;
   text-align: left;
 }
-.more-btn:hover .t {
-  color: var(--blue);
+@media (hover: hover) {
+  .more-btn:hover .t {
+    color: var(--blue);
+  }
 }
 .more-btn .t {
   font: 700 0.875rem var(--font-mono);
@@ -977,7 +1001,9 @@ input:checked + span .reco {
   grid-area: code;
   min-width: 0;
   width: 100%;
-  min-height: 36px;
+  /* Cible de 44 px sans agrandir la ligne. */
+  min-height: 44px;
+  margin-block: -4px;
   padding: 4px 8px;
   margin-left: -8px;
   border: 1px solid transparent;
@@ -986,8 +1012,10 @@ input:checked + span .reco {
   color: var(--ink);
   text-overflow: ellipsis;
 }
-.crow .code:hover {
-  border-color: var(--line-soft);
+@media (hover: hover) {
+  .crow .code:hover {
+    border-color: var(--line-soft);
+  }
 }
 .crow .code:focus-visible {
   outline-offset: -1px;
@@ -1014,9 +1042,11 @@ input:checked + span .reco {
   border: 0;
   color: var(--muted);
 }
-.crow .rm:hover {
-  background: var(--tint);
-  color: var(--danger);
+@media (hover: hover) {
+  .crow .rm:hover {
+    background: var(--tint);
+    color: var(--danger);
+  }
 }
 .color-actions {
   display: flex;
@@ -1064,9 +1094,11 @@ input:checked + span .reco {
   border: 1px solid var(--line);
   color: var(--ink);
 }
-.nb:hover:not(:disabled) {
-  background: var(--ink);
-  color: var(--paper);
+@media (hover: hover) {
+  .nb:hover:not(:disabled) {
+    background: var(--ink);
+    color: var(--paper);
+  }
 }
 .nb:active:not(:disabled) {
   transform: translateY(1px);
@@ -1081,9 +1113,11 @@ input:checked + span .reco {
   border: 1px solid var(--line);
   font: 400 0.8125rem var(--font-mono);
 }
-.today-btn:hover:not(:disabled) {
-  background: var(--ink);
-  color: var(--paper);
+@media (hover: hover) {
+  .today-btn:hover:not(:disabled) {
+    background: var(--ink);
+    color: var(--paper);
+  }
 }
 .today-btn:disabled {
   opacity: 0.4;
@@ -1121,6 +1155,8 @@ input:checked + span .reco {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .legend i {
   width: 10px;
@@ -1128,6 +1164,7 @@ input:checked + span .reco {
   background: var(--bg, var(--neutral-ev));
   border: 1px solid rgb(0 0 0 / 0.35);
   display: block;
+  flex: none;
 }
 .dchips {
   display: flex;
@@ -1365,7 +1402,8 @@ input:checked + span .reco {
   .stage.anim .ev:not(.ghost),
   .stage.anim .ad {
     animation: evin 0.5s var(--ease) both;
-    animation-delay: calc(var(--i, 0) * 45ms);
+    /* Plafonné : avec une semaine chargée, les derniers cours attendaient plus d'une seconde. */
+    animation-delay: calc(min(var(--i, 0), 12) * 45ms);
   }
   @keyframes pulse {
     50% {
@@ -1454,8 +1492,10 @@ input:checked + span .reco {
 .faq details[open] summary::after {
   transform: rotate(180deg);
 }
-.faq summary:hover {
-  color: var(--blue);
+@media (hover: hover) {
+  .faq summary:hover {
+    color: var(--blue);
+  }
 }
 .faq p {
   margin: 0 0 16px;
@@ -1482,10 +1522,12 @@ input:checked + span .reco {
   text-decoration: none;
   color: var(--ink);
 }
-.guides-list a:hover .g-t {
-  color: var(--blue);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+@media (hover: hover) {
+  .guides-list a:hover .g-t {
+    color: var(--blue);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 .guides-list .g-t {
   display: block;
@@ -1638,6 +1680,9 @@ input:checked + span .reco {
 }
 .prose-guide li::marker {
   color: var(--blue);
+}
+.prose-guide a {
+  text-decoration: underline;
 }
 .prose-guide strong {
   font-weight: 700;
@@ -1873,10 +1918,15 @@ input:checked + span .reco {
 .more-b b {
   font: 500 1.125rem/1 var(--font-serif);
 }
-.more-b:hover,
 .more-b[aria-expanded="true"] {
   background: var(--ink);
   color: var(--paper);
+}
+@media (hover: hover) {
+  .more-b:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
 }
 .more-pop {
   position: absolute;
@@ -1921,9 +1971,11 @@ input:checked + span .reco {
   border: 0;
   color: var(--muted);
 }
-.more-x:hover {
-  color: var(--ink);
-  background: var(--tint);
+@media (hover: hover) {
+  .more-x:hover {
+    color: var(--ink);
+    background: var(--tint);
+  }
 }
 .more-pop ul {
   margin: 0;

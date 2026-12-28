@@ -93,6 +93,7 @@ export default function Home() {
 
   // ---- Glissement de la colonne (FLIP), coupé en mouvement réduit ----
   const before = useRef<number | null>(null);
+  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
   function flip(change: () => void) {
     before.current = hero.current?.getBoundingClientRect().left ?? null;
     batch(change);
@@ -113,7 +114,9 @@ export default function Home() {
       z.style.transition = "transform .5s var(--ease)";
       z.style.transform = "";
     }
-    setTimeout(() => zones.forEach((z) => (z.style.transition = "")), 560);
+    // Un nouveau glissement annule la fin du précédent, sinon elle le couperait net.
+    clearTimeout(settle.current);
+    settle.current = setTimeout(() => zones.forEach((z) => (z.style.transition = "")), 560);
   }, [cardOpen.value, pvOpen]);
 
   const picked = form.picked.value;

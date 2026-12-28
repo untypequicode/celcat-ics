@@ -1,0 +1,11 @@
+---
+// Page servie seulement par l'écoute d'administration (ADMIN_ADDR), jamais par le site public.
+import Stats from "../components/admin/Stats.tsx";
+import Base from "../layouts/Base.astro";
+import "../styles/admin.css";
+---
+
+<Base title="Statistiques — Celcat → ICS">
+  <meta slot="head" name="robots" content="noindex, nofollow" />
+  <Stats client:load />
+</Base>

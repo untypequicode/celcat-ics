@@ -1,0 +1,54 @@
+---
+import type { FaqItem } from "../lib/faq.ts";
+import { SITE_NAME, type SitePage } from "../lib/pages.ts";
+import { jsonLd, OG_ALT } from "../lib/seo.ts";
+import Base from "./Base.astro";
+
+/** Page publique : métadonnées pour les moteurs de recherche et le partage social. */
+interface Props {
+  page: SitePage;
+  faq?: FaqItem[];
+}
+const { page, faq = [] } = Astro.props;
+const { title, description } = page;
+const site = Astro.site!.origin;
+const url = site + page.path;
+const image = `${site}/og-image.png`;
+const og = {
+  "og:type": "website",
+  "og:site_name": SITE_NAME,
+  "og:title": title,
+  "og:description": description,
+  "og:url": url,
+  "og:image": image,
+  "og:image:secure_url": image,
+  "og:image:type": "image/png",
+  "og:image:width": "1200",
+  "og:image:height": "630",
+  "og:image:alt": OG_ALT,
+  "og:locale": "fr_FR",
+};
+const named = {
+  description,
+  author: "untypequicode",
+  "application-name": SITE_NAME,
+  robots: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+  "twitter:card": "summary_large_image",
+  "twitter:title": title,
+  "twitter:description": description,
+  "twitter:image": image,
+  "twitter:image:alt": OG_ALT,
+};
+---
+
+<Base title={title}>
+  <Fragment slot="head">
+    {Object.entries(named).map(([name, content]) => <meta name={name} content={content} />)}
+    {Object.entries(og).map(([property, content]) => <meta property={property} content={content} />)}
+    <link rel="canonical" href={url} />
+    <link rel="alternate" hreflang="fr" href={url} />
+    <link rel="alternate" hreflang="x-default" href={url} />
+    <script is:inline type="application/ld+json" set:html={jsonLd(site, page, faq)} />
+  </Fragment>
+  <slot />
+</Base>

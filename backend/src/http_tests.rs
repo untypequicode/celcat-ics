@@ -1,18 +1,27 @@
 //! Tests de bout en bout avec un faux serveur Celcat local (127.0.0.1).
 //!
-//! L'hôte de `CELCAT_BASE_URL` est toujours accepté par `validate_base_url` et n'est pas filtré
-//! par le résolveur DNS : le faux serveur est donc simplement configuré comme instance Celcat du
-//! serveur, sans rien affaiblir pour la production.
+//! L'instance configurée est toujours acceptée et n'est pas filtrée par le résolveur DNS : le faux
+//! serveur est donc simplement `CELCAT_BASE_URL`, sans rien affaiblir pour la production.
 
-use super::*;
-use axum::{body::Body, routing::post as route_post};
-use celcat::CelcatError;
-use std::time::Duration as StdDuration;
+use crate::api;
+use crate::config::Config;
+use crate::state::AppState;
+use axum::Router;
+use axum::extract::State;
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use serde_json::Value;
+use std::net::SocketAddr;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::net::TcpListener;
 
 #[derive(Clone)]
 enum Mode {
-    /// Statut, en-têtes supplémentaires, corps.
-    Reply(u16, Vec<(&'static str, &'static str)>, String),
+    /// Statut, en-tête `Location`, corps.
+    Reply(u16, Option<&'static str>, String),
     /// Ne répond jamais (provoque le délai dépassé côté serveur).
     Hang,
 }
@@ -21,27 +30,23 @@ enum Mode {
 struct Mock {
     mode: Arc<Mutex<Mode>>,
     hits: Arc<AtomicU32>,
-    last_cookie: Arc<Mutex<Option<String>>>,
 }
 
-async fn mock_handler(State(m): State<Mock>, headers: HeaderMap) -> Response {
+async fn mock_handler(State(m): State<Mock>) -> Response {
     m.hits.fetch_add(1, Ordering::SeqCst);
-    *m.last_cookie.lock().unwrap() = headers
-        .get(header::COOKIE)
-        .and_then(|v| v.to_str().ok())
-        .map(String::from);
     let mode = m.mode.lock().unwrap().clone();
     match mode {
         Mode::Hang => {
-            tokio::time::sleep(StdDuration::from_secs(30)).await;
+            tokio::time::sleep(Duration::from_secs(30)).await;
             StatusCode::OK.into_response()
         }
-        Mode::Reply(status, extra, body) => {
-            let mut b = Response::builder().status(status);
-            for (k, v) in extra {
-                b = b.header(k, v);
+        Mode::Reply(status, location, body) => {
+            let mut res = (StatusCode::from_u16(status).unwrap(), body).into_response();
+            if let Some(l) = location {
+                res.headers_mut()
+                    .insert(header::LOCATION, l.parse().unwrap());
             }
-            b.body(Body::from(body)).unwrap()
+            res
         }
     }
 }
@@ -49,159 +54,136 @@ async fn mock_handler(State(m): State<Mock>, headers: HeaderMap) -> Response {
 const EVENTS: &str = r#"[{"id":"1","start":"2026-12-02T14:00:00","end":"2026-12-02T17:00:00","allDay":false,"eventCategory":"TP","description":"Algo"}]"#;
 const URL: &str = "/calendar.ics?resource_id=g1&start=2026-12-01&end=2026-12-02";
 
+fn ok(body: &str) -> Mode {
+    Mode::Reply(200, None, body.into())
+}
+
 struct Env {
     mock: Mock,
     state: Arc<AppState>,
-    base: String,
     api: String,
+    admin: String,
     http: reqwest::Client,
     dir: tempfile::TempDir,
 }
 
+async fn serve(app: Router) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let app = app.into_make_service_with_connect_info::<SocketAddr>();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    url
+}
+
 impl Env {
-    async fn new(mode: Mode, token: bool) -> Env {
+    async fn new(mode: Mode) -> Env {
         let mock = Mock {
             mode: Arc::new(Mutex::new(mode)),
-            hits: Arc::new(AtomicU32::new(0)),
-            last_cookie: Arc::new(Mutex::new(None)),
+            hits: Arc::default(),
         };
         let app = Router::new()
-            .route("/calendar/Home/GetCalendarData", route_post(mock_handler))
+            .route("/calendar/Home/GetCalendarData", post(mock_handler))
             .route("/calendar/Home/ReadResourceListItems", get(mock_handler))
             .with_state(mock.clone());
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let base = format!("http://{}/calendar", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        Self::with_base(mock, base, token).await
+        let base = format!("{}/calendar", serve(app).await);
+        Self::with_base(mock, base).await
     }
 
-    async fn with_base(mock: Mock, base: String, token: bool) -> Env {
+    async fn with_base(mock: Mock, base: String) -> Env {
         let dir = tempfile::tempdir().unwrap();
-        let mut config: Config =
-            envy::from_iter::<_, Config>(Vec::<(String, String)>::new()).unwrap();
-        config.celcat_base_url = base.clone();
-        config.request_timeout_seconds = 1;
-        config.cache_ttl_seconds = 1;
-        config.request_sleep_seconds = 0.0;
-        config.cache_dir = Some(dir.path().to_string_lossy().into_owned());
-        let http = build_http_client(&config).unwrap();
-        let blocks = BlockStore::new(Some(dir.path().to_path_buf()), 3600, 100, 8 << 20).await;
-        let key = token.then(|| TokenKey::parse(&"ab".repeat(32)).unwrap());
-        let state = build_state(config.clone(), http, blocks, key);
-        let app = build_router(state.clone(), &config);
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let api = format!("http://{}", listener.local_addr().unwrap());
-        tokio::spawn(async move {
-            axum::serve(
-                listener,
-                app.into_make_service_with_connect_info::<SocketAddr>(),
-            )
-            .await
-            .unwrap()
-        });
+        let config = Config::from_lookup(|k| {
+            Some(match k {
+                "CELCAT_BASE_URL" => base.clone(),
+                "REQUEST_TIMEOUT_SECONDS" | "CACHE_TTL_SECONDS" => "1".into(),
+                "REQUEST_SLEEP_SECONDS" => "0".into(),
+                "CACHE_DIR" => dir.path().join("cache").to_string_lossy().into_owned(),
+                "SITE_URL" => "http://127.0.0.1".into(),
+                _ => return None,
+            })
+        })
+        .unwrap();
+        let state = AppState::new(config).await.unwrap();
         Env {
             mock,
+            api: serve(api::router(state.clone(), None)).await,
+            admin: serve(api::admin_router(state.clone(), None)).await,
             state,
-            base,
-            api,
             http: reqwest::Client::new(),
             dir,
         }
     }
 
+    fn set(&self, mode: Mode) {
+        *self.mock.mode.lock().unwrap() = mode;
+    }
+
+    fn hits(&self) -> u32 {
+        self.mock.hits.load(Ordering::SeqCst)
+    }
+
     async fn get(&self, path: &str) -> reqwest::Response {
         self.http
-            .get(format!("{}{}", self.api, path))
+            .get(format!("{}{path}", self.api))
             .send()
             .await
             .unwrap()
     }
 
     fn files(&self) -> usize {
-        std::fs::read_dir(self.dir.path()).unwrap().count()
+        std::fs::read_dir(self.dir.path().join("cache"))
+            .unwrap()
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .path()
+                    .extension()
+                    .is_some_and(|x| x == "json")
+            })
+            .count()
     }
 
-    fn assert_nothing_cached(&self) {
-        assert_eq!(self.state.blocks.mem_entries(), 0, "cache mémoire touché");
-        assert_eq!(self.files(), 0, "cache disque touché");
+    async fn report(&self) -> Value {
+        let url = format!("{}/admin/stats.json", self.admin);
+        self.http
+            .get(url)
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap()
     }
-
-    /// Appel direct à `generate_calendar`, pour vérifier le type d'erreur exact.
-    async fn generate(&self, cookie: &str) -> Result<celcat::CalendarOutput, CelcatError> {
-        celcat::generate_calendar(
-            &self.state,
-            celcat::CalendarRequest {
-                base_url: &self.base,
-                res_type: "group",
-                res_id: "g1",
-                start: NaiveDate::from_ymd_opt(2026, 12, 1).unwrap(),
-                end: NaiveDate::from_ymd_opt(2026, 12, 2).unwrap(),
-                cookie,
-                cal_name: "x",
-                custom_colors: None,
-            },
-        )
-        .await
-    }
-}
-
-fn reply(status: u16, extra: Vec<(&'static str, &'static str)>, body: &str) -> Mode {
-    Mode::Reply(status, extra, body.to_string())
 }
 
 #[tokio::test]
-async fn expired_cookie_maps_to_auth_and_502_without_caching() {
-    let cases = [
-        ("302", reply(302, vec![("location", "/login")], "")),
-        ("401", reply(401, vec![], "")),
-        ("403", reply(403, vec![], "")),
-        ("corps vide", reply(200, vec![], "  \n")),
-        (
-            "HTML",
-            reply(
-                200,
-                vec![("content-type", "text/html")],
-                "<html><body>Connexion SSO</body></html>",
-            ),
-        ),
-    ];
-    for (name, mode) in cases {
-        // Appel direct : l'erreur est bien `CelcatError::Auth`.
-        let env = Env::new(mode.clone(), false).await;
-        let err = env.generate("session=expiree").await.err();
-        assert!(
-            matches!(err, Some(CelcatError::Auth(_))),
-            "{name} : {err:?}"
-        );
-        assert_eq!(env.mock.hits.load(Ordering::SeqCst), 1, "{name}");
-        env.assert_nothing_cached();
-
-        // Par HTTP : 502 (jamais 401, Apple Calendar désactiverait l'abonnement), rien en cache.
-        let env = Env::new(mode, false).await;
-        let r = env.get(&format!("{URL}&cookie=session%3Dexpiree")).await;
+async fn answers_that_are_not_celcat_are_never_cached() {
+    for (name, mode) in [
+        ("302", Mode::Reply(302, Some("/login"), String::new())),
+        ("401", Mode::Reply(401, None, String::new())),
+        ("403", Mode::Reply(403, None, String::new())),
+        ("500", Mode::Reply(500, None, String::new())),
+        ("corps vide", ok("  \n")),
+        ("HTML", ok("<html><body>Connexion SSO</body></html>")),
+        ("autre JSON", ok(r#"[{"a":1},{"b":2}]"#)),
+        ("trop gros", ok(&format!("[{}]", " ".repeat(5 << 20)))),
+    ] {
+        let env = Env::new(mode).await;
+        // 502, jamais 401 : Apple Calendrier désactiverait l'abonnement.
+        let r = env.get(URL).await;
         assert_eq!(r.status(), StatusCode::BAD_GATEWAY, "{name}");
         assert_eq!(r.headers()[header::RETRY_AFTER], "300", "{name}");
         assert_eq!(r.headers()["x-robots-tag"], "noindex, nofollow", "{name}");
-        let body = r.text().await.unwrap();
-        assert!(
-            !body.contains("session=expiree"),
-            "{name} : cookie dans la réponse"
+        assert_eq!(
+            (env.state.blocks.mem_entries(), env.files()),
+            (0, 0),
+            "{name}"
         );
-        env.assert_nothing_cached();
+        assert_eq!(env.report().await["days"][0]["errors"], 1, "{name}");
     }
 }
 
 #[tokio::test]
-async fn empty_or_html_without_cookie_is_not_auth() {
-    // Sans cookie, une réponse vide ou HTML n'est pas une session expirée : erreur « amont » (502 aussi).
-    let env = Env::new(reply(200, vec![], ""), false).await;
-    let err = env.generate("").await.err();
-    assert!(matches!(err, Some(CelcatError::Upstream(_))), "{err:?}");
-    env.assert_nothing_cached();
-}
-
-#[tokio::test]
-async fn unreachable_celcat_is_503_without_caching() {
+async fn unreachable_celcat_is_503() {
     // Connexion refusée : on réserve un port puis on le libère.
     let port = {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -209,219 +191,242 @@ async fn unreachable_celcat_is_503_without_caching() {
     };
     let mock = Mock {
         mode: Arc::new(Mutex::new(Mode::Hang)),
-        hits: Arc::new(AtomicU32::new(0)),
-        last_cookie: Arc::new(Mutex::new(None)),
+        hits: Arc::default(),
     };
-    let env = Env::with_base(mock, format!("http://127.0.0.1:{port}/calendar"), false).await;
-    let err = env.generate("").await.err();
-    assert!(matches!(err, Some(CelcatError::Unreachable(_))), "{err:?}");
-    let r = env.get(URL).await;
-    assert_eq!(r.status(), StatusCode::SERVICE_UNAVAILABLE);
-    env.assert_nothing_cached();
+    let env = Env::with_base(mock, format!("http://127.0.0.1:{port}/calendar")).await;
+    assert_eq!(env.get(URL).await.status(), StatusCode::SERVICE_UNAVAILABLE);
 
-    // Délai dépassé (le faux Celcat ne répond jamais, timeout de 1 s).
-    let env = Env::new(Mode::Hang, false).await;
-    let err = env.generate("").await.err();
-    assert!(matches!(err, Some(CelcatError::Unreachable(_))), "{err:?}");
-    env.assert_nothing_cached();
+    // Délai dépassé (le faux Celcat ne répond jamais), puis disjoncteur : plus aucun appel.
+    let env = Env::new(Mode::Hang).await;
+    assert_eq!(env.get(URL).await.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let hits = env.hits();
+    assert_eq!(env.get(URL).await.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        env.get("/resources?q=abc").await.status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    assert_eq!(env.hits(), hits);
+    assert_eq!(env.files(), 0);
 }
 
 #[tokio::test]
 async fn stale_calendar_is_served_when_celcat_goes_down() {
-    let env = Env::new(reply(200, vec![], EVENTS), false).await;
+    let env = Env::new(ok(EVENTS)).await;
     let r = env.get(URL).await;
     assert_eq!(r.status(), StatusCode::OK);
     assert_eq!(r.headers()["x-cache"], "MISS");
+    assert_eq!(r.headers()[header::CACHE_CONTROL], "public, max-age=1");
+    let etag = r.headers()[header::ETAG].clone();
     assert!(r.text().await.unwrap().contains("BEGIN:VEVENT"));
     assert_eq!(env.files(), 1, "le bloc doit être écrit sur disque");
+    let r = env
+        .http
+        .get(format!("{}{URL}", env.api))
+        .header(header::IF_NONE_MATCH, etag)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::NOT_MODIFIED);
 
     // Celcat ne répond plus ; la donnée devient assez vieille (> 2 x TTL) pour servir de secours.
-    *env.mock.mode.lock().unwrap() = Mode::Hang;
-    tokio::time::sleep(StdDuration::from_millis(2300)).await;
-
+    env.set(Mode::Hang);
+    tokio::time::sleep(Duration::from_millis(2300)).await;
     // Cette requête sert le cache et déclenche un rafraîchissement en arrière-plan qui échoue.
-    let r = env.get(URL).await;
-    assert_eq!(r.status(), StatusCode::OK);
+    assert_eq!(env.get(URL).await.status(), StatusCode::OK);
+    let base = &env.state.config.celcat_base_url;
     for _ in 0..50 {
-        if env.state.celcat_down.get(&env.base).await.is_some() {
+        if env.state.celcat_down.contains_key(base) {
             break;
         }
-        tokio::time::sleep(StdDuration::from_millis(100)).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    assert!(env.state.celcat_down.get(&env.base).await.is_some());
-
     let r = env.get(URL).await;
     assert_eq!(r.status(), StatusCode::OK);
     assert_eq!(r.headers()["x-cache"], "STALE");
     assert_eq!(r.headers()[header::CACHE_CONTROL], "no-cache");
     let ics = r.text().await.unwrap();
-    assert!(ics.contains("BEGIN:VEVENT"));
-    assert!(ics.contains("Celcat injoignable"));
+    assert!(ics.contains("BEGIN:VEVENT") && ics.contains("Celcat injoignable"));
 }
 
 #[tokio::test]
-async fn auth_failure_keeps_previous_cache() {
-    // Un cookie qui expire ne doit pas effacer ce qui est déjà en cache.
-    let env = Env::new(reply(200, vec![], EVENTS), false).await;
-    let first = env.get(&format!("{URL}&cookie=a")).await;
-    assert_eq!(first.status(), StatusCode::OK);
-    assert_eq!(env.files(), 1);
-    *env.mock.mode.lock().unwrap() = reply(302, vec![("location", "/login")], "");
-    tokio::time::sleep(StdDuration::from_millis(1200)).await;
-    let r = env.get(&format!("{URL}&cookie=a")).await;
-    assert_eq!(r.status(), StatusCode::OK);
-    assert!(r.text().await.unwrap().contains("BEGIN:VEVENT"));
-    assert_eq!(env.files(), 1);
-}
-
-#[tokio::test]
-async fn token_endpoint_disabled_without_secret() {
-    let env = Env::new(reply(200, vec![], "[]"), false).await;
-    let r = env
-        .http
-        .post(format!("{}/token", env.api))
-        .json(&serde_json::json!({ "cookie": "a=b" }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(r.status(), StatusCode::SERVICE_UNAVAILABLE);
-    // Un jeton dans l'URL du calendrier est refusé aussi.
-    let r = env.get(&format!("{URL}&token=abc")).await;
-    assert_eq!(r.status(), StatusCode::SERVICE_UNAVAILABLE);
-}
-
-#[tokio::test]
-async fn token_roundtrip_through_calendar() {
-    let env = Env::new(reply(200, vec![], EVENTS), true).await;
-    let post = |body: serde_json::Value| {
-        env.http
-            .post(format!("{}/token", env.api))
-            .json(&body)
-            .send()
-    };
-
-    let r = post(serde_json::json!({ "cookie": " ASP=secret123 " }))
-        .await
-        .unwrap();
-    assert_eq!(r.status(), StatusCode::OK);
-    assert_eq!(r.headers()[header::CACHE_CONTROL], "no-store");
-    let token = r.json::<serde_json::Value>().await.unwrap()["token"]
-        .as_str()
-        .unwrap()
-        .to_string();
-    assert!(!token.contains("secret123"));
-
-    // Le calendrier se comporte comme avec un cookie : Celcat le reçoit, réponse « private ».
-    let r = env.get(&format!("{URL}&token={token}")).await;
-    assert_eq!(r.status(), StatusCode::OK);
-    assert_eq!(r.headers()[header::CACHE_CONTROL], "private, max-age=1");
-    assert_eq!(r.headers()[header::REFERRER_POLICY], "no-referrer");
-    assert_eq!(
-        env.mock.last_cookie.lock().unwrap().as_deref(),
-        Some("ASP=secret123")
-    );
-
-    // Jeton altéré, ou présenté pour une autre instance : 400.
-    // Altère un caractère du milieu (toujours vers une autre valeur) : le dernier caractère
-    // base64 peut ne porter que des bits de bourrage, et le changer ne modifierait rien.
-    let mid = token.len() / 2;
-    let swap = if &token[mid..mid + 1] == "A" {
-        "B"
-    } else {
-        "A"
-    };
-    let bad = format!("{}{}{}", &token[..mid], swap, &token[mid + 1..]);
-    assert_eq!(
-        env.get(&format!("{URL}&token={bad}")).await.status(),
-        StatusCode::BAD_REQUEST
-    );
-    let r = env
-        .get(&format!(
-            "{URL}&token={token}&base_url=https://celcat.example.org/calendar"
-        ))
-        .await;
-    assert_eq!(r.status(), StatusCode::BAD_REQUEST);
-    assert!(r.text().await.unwrap().contains("Jeton invalide"));
-
-    // Entrées invalides.
-    for body in [
-        serde_json::json!({ "cookie": "  " }),
-        serde_json::json!({ "cookie": "a".repeat(5000) }),
-        serde_json::json!({ "cookie": "a=b", "base_url": "http://127.0.0.1:9/calendar" }),
-        serde_json::json!({ "nope": 1 }),
-    ] {
-        let r = post(body).await.unwrap();
-        assert!(r.status().is_client_error(), "{}", r.status());
+async fn sudden_empty_answer_keeps_the_courses() {
+    let env = Env::new(ok(EVENTS)).await;
+    env.get(URL).await;
+    env.set(ok("[]"));
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    for _ in 0..3 {
+        let ics = env.get(URL).await.text().await.unwrap();
+        assert!(ics.contains("BEGIN:VEVENT"));
+        tokio::time::sleep(Duration::from_millis(200)).await;
     }
-    // Corps trop gros : 413.
-    let r = env
-        .http
-        .post(format!("{}/token", env.api))
-        .header(header::CONTENT_TYPE, "application/json")
-        .body(format!("{{\"cookie\":\"{}\"}}", "a".repeat(9000)))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(r.status(), StatusCode::PAYLOAD_TOO_LARGE);
-
-    // Le cookie en clair (obsolète) reste accepté.
-    let r = env.get(&format!("{URL}&cookie=ancien")).await;
-    assert_eq!(r.status(), StatusCode::OK);
-    assert_eq!(
-        env.mock.last_cookie.lock().unwrap().as_deref(),
-        Some("ancien")
-    );
 }
 
 #[tokio::test]
-async fn token_endpoint_is_rate_limited() {
-    let env = Env::new(reply(200, vec![], "[]"), true).await;
-    // Seuil par défaut (120/min) : on le dépasse avec des requêtes invalides, sans coût de chiffrement.
+async fn cookie_links_are_gone() {
+    let env = Env::new(ok(EVENTS)).await;
+    for extra in ["cookie=a%3Db", "token=abc"] {
+        let r = env.get(&format!("{URL}&{extra}")).await;
+        assert_eq!(r.status(), StatusCode::GONE);
+        assert!(!r.text().await.unwrap().contains("BEGIN"));
+    }
+    // Un paramètre vide n'a jamais voulu dire « avec cookie ».
+    assert_eq!(
+        env.get(&format!("{URL}&cookie=&no_cache=true"))
+            .await
+            .status(),
+        200
+    );
+    let r = env
+        .http
+        .post(format!("{}/token", env.api))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::GONE);
+}
+
+#[tokio::test]
+async fn invalid_requests_never_reach_celcat() {
+    let env = Env::new(ok(EVENTS)).await;
+    for path in [
+        "/calendar.ics",
+        "/calendar.ics?resource_id=%20",
+        "/calendar.ics?resource_id=g&start=hier",
+        "/calendar.ics?resource_id=g&resource_type=nope",
+        "/calendar.ics?resource_id=g&base_url=http://127.0.0.1:9/calendar",
+        "/calendar.ics?resource_id=g&base_url=http://169.254.169.254/",
+        "/calendar.ics?resource_id=g&past_days=9999",
+        "/calendar.ics?resource_id=g&colors=%7B%22a%22%3A%22x%0Ay%22%7D",
+        "/calendar.ics?resource_id=g&disposition=x",
+        "/resources?q=abc&base_url=http://localhost/",
+        "/resources/sample?resource_type=nope",
+    ] {
+        assert_eq!(
+            env.get(path).await.status(),
+            StatusCode::BAD_REQUEST,
+            "{path}"
+        );
+    }
+    assert_eq!(env.hits(), 0);
+}
+
+#[tokio::test]
+async fn search_is_cached_and_rate_limited() {
+    let env = Env::new(ok(
+        r#"{"total":1,"results":[{"id":"G1 ","dept":" Info "}]}"#,
+    ))
+    .await;
+    for _ in 0..2 {
+        let json: Value = env.get("/resources?q=abc").await.json().await.unwrap();
+        assert_eq!(
+            json["results"][0],
+            serde_json::json!({ "id": "G1 ", "label": "G1", "dept": "Info" })
+        );
+    }
+    assert_eq!(env.hits(), 1);
     let limit = env.state.config.resources_rate_per_minute;
     let mut last = StatusCode::OK;
-    for _ in 0..=limit {
-        last = env
+    for i in 0..limit {
+        // Une adresse inventée par le client ne remet pas le compteur à zéro.
+        let r = env
             .http
-            .post(format!("{}/token", env.api))
-            .json(&serde_json::json!({ "cookie": "" }))
-            .send()
-            .await
-            .unwrap()
-            .status();
+            .get(format!("{}/resources?q=abc{i}", env.api))
+            .header("x-forwarded-for", format!("1.1.1.{i}, 9.9.9.9"))
+            .send();
+        last = r.await.unwrap().status();
     }
-    assert_eq!(last, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(last, StatusCode::OK);
+    let r = env
+        .http
+        .get(format!("{}/resources?q=encore", env.api))
+        .header("x-forwarded-for", "9.9.9.9")
+        .send();
+    assert_eq!(r.await.unwrap().status(), StatusCode::TOO_MANY_REQUESTS);
 }
 
 #[tokio::test]
-async fn sample_returns_random_items_from_celcat() {
-    let body = r#"{"total":120,"results":[{"id":"G1 ","dept":" Info "},{"id":"  "},{"id":"G2"},{"id":"G3"},{"id":"G4"}]}"#;
-    let env = Env::new(reply(200, vec![], body), false).await;
-    let res = env
-        .get("/resources/sample?resource_type=group&count=2")
-        .await;
-    assert_eq!(res.status(), StatusCode::OK);
-    let json: Value = res.json().await.unwrap();
-    let items = json["results"].as_array().unwrap();
-    assert_eq!(items.len(), 2);
-    for it in items {
-        let id = it["id"].as_str().unwrap();
-        assert!(["G1 ", "G2", "G3", "G4"].contains(&id), "{id}");
-        assert_eq!(it["label"].as_str().unwrap(), id.trim());
-    }
-    // Deuxième appel : servi par le cache, count borné à 6 (ici 4 candidats valides).
-    let hits = env.mock.hits.load(Ordering::SeqCst);
-    let res = env
-        .get("/resources/sample?resource_type=group&count=99")
-        .await;
-    let json: Value = res.json().await.unwrap();
-    assert_eq!(json["results"].as_array().unwrap().len(), 4);
-    assert_eq!(env.mock.hits.load(Ordering::SeqCst), hits);
+async fn sample_returns_distinct_items() {
+    let body = r#"{"total":5,"results":[{"id":"G1 ","dept":" Info "},{"id":"  "},{"id":"G2"},{"id":"G3"},{"id":"G4"}]}"#;
+    let env = Env::new(ok(body)).await;
+    let json: Value = env
+        .get("/resources/sample?count=99")
+        .await
+        .json()
+        .await
+        .unwrap();
+    let mut ids: Vec<&str> = json["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["id"].as_str().unwrap())
+        .collect();
+    ids.sort();
+    assert_eq!(ids, ["G1 ", "G2", "G3", "G4"]);
+    let hits = env.hits();
+    env.get("/resources/sample?count=2").await;
+    assert_eq!(env.hits(), hits);
 }
 
 #[tokio::test]
-async fn sample_rejects_invalid_resource_type() {
-    let env = Env::new(reply(200, vec![], "{}"), false).await;
-    let res = env.get("/resources/sample?resource_type=nope").await;
-    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
-    assert_eq!(env.mock.hits.load(Ordering::SeqCst), 0);
+async fn stats_count_agendas_not_previews() {
+    let env = Env::new(ok(EVENTS)).await;
+    let call = |extra: &str, agent: &str, host: &str, browser: bool| {
+        let mut r = env
+            .http
+            .get(format!("{}{URL}{extra}", env.api))
+            .header(header::USER_AGENT, agent)
+            .header(header::HOST, host);
+        if browser {
+            r = r.header("sec-fetch-mode", "cors");
+        }
+        r.send()
+    };
+    call("", "Mozilla/5.0 Firefox", "127.0.0.1", true)
+        .await
+        .unwrap();
+    call("", "Google-Calendar-Importer", "127.0.0.1", false)
+        .await
+        .unwrap();
+    call(
+        "&calendar_name=Secret",
+        "iOS/18 dataaccessd/1.0",
+        "api.ancien.fr",
+        false,
+    )
+    .await
+    .unwrap();
+    let r = env.report().await;
+    let day = &r["days"][0];
+    assert_eq!((&day["previews"], &day["reads"]), (&1.into(), &2.into()));
+    assert_eq!(
+        (&day["active_links"], &day["legacy_links"]),
+        (&2.into(), &1.into())
+    );
+    assert_eq!(r["timetables"].as_array().unwrap().len(), 1);
+    assert_eq!(r["timetables"][0]["resource"], "g1");
+    assert!(!r.to_string().contains("Secret"));
+    // Rien de tout cela n'est accessible par l'écoute publique.
+    for path in ["/admin", "/admin/stats.json"] {
+        assert_eq!(env.get(path).await.status(), StatusCode::NOT_FOUND);
+    }
+}
+
+#[tokio::test]
+async fn memory_per_calendar_is_bounded() {
+    // Chaque bloc est accepté, mais pas leur somme sur une année.
+    let text = "x".repeat(1200);
+    let events: Vec<String> = (0..1000)
+        .map(|i| format!(r#"{{"id":"{i}","start":"2026-12-02T14:00:00","description":"{text}"}}"#))
+        .collect();
+    let env = Env::new(ok(&format!("[{}]", events.join(",")))).await;
+    assert_eq!(env.get(URL).await.status(), StatusCode::OK);
+    let year = "/calendar.ics?resource_id=g1&start=2026-06-01&end=2027-05-31";
+    assert_eq!(env.get(year).await.status(), StatusCode::BAD_GATEWAY);
+    // Budget des réponses en cours d'envoi : rendu une fois la réponse envoyée.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(env.state.body_kib.available_permits(), 32 * 1024);
+    let all = env.state.body_kib.clone().try_acquire_many_owned(32 * 1024);
+    assert_eq!(env.get(URL).await.status(), StatusCode::SERVICE_UNAVAILABLE);
+    drop(all);
+    assert_eq!(env.get(URL).await.status(), StatusCode::OK);
 }

@@ -1,0 +1,123 @@
+---
+import { Font } from "astro:assets";
+import Icon from "../components/Icon.tsx";
+import { REPO_URL } from "../lib/pages.ts";
+import "../styles/fallbacks.css";
+import "../styles/reset.css";
+import "../styles/main.css";
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <script is:inline>
+      // Applique le thème avant l'affichage : choix enregistré, sinon préférence du système.
+      (function () {
+        var dark = matchMedia("(prefers-color-scheme: dark)").matches;
+        try {
+          var stored = localStorage.getItem("color-scheme");
+          if (stored) dark = stored === "dark";
+        } catch (e) {}
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script>
+    {/* Préchargées : ce sont les polices du premier écran (évite que le titre change de taille). */}
+    <Font cssVariable="--font-serif" preload={[{ subset: "latin" }]} />
+    <Font cssVariable="--font-sans" preload={[{ subset: "latin", weight: 400 }]} />
+    <Font cssVariable="--font-mono" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F6F4EF" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#120B08" media="(prefers-color-scheme: dark)" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <slot name="head" />
+    {/* Remplacé au démarrage du serveur : mesure d'audience et codes de vérification. */}
+    <meta name="celcat-ics-head" />
+  </head>
+  <body>
+    <a class="skip" href="#contenu">Aller au contenu</a>
+    <header class="top">
+      <div class="top-in">
+        <a href="/" class="brand" aria-label="Celcat → ICS, retour à l'accueil">
+          <i aria-hidden="true"></i>
+          Celcat → ICS
+        </a>
+        <button
+          type="button"
+          id="theme"
+          class="theme-btn"
+          aria-label="Thème sombre"
+          aria-pressed="false"
+          title="Basculer entre le thème clair et le thème sombre"
+        >
+          <Icon name="contrast" size={20} />
+        </button>
+      </div>
+    </header>
+    <main id="contenu" tabindex="-1">
+      <slot />
+    </main>
+    <footer class="foot">
+      <div class="page foot-in">
+        <p>
+          Projet étudiant non officiel, sans lien avec l'université ni avec l'éditeur de Celcat.
+          Vérifie toujours tes examens sur la source officielle.
+        </p>
+        <ul>
+          <li>
+            <a href={REPO_URL} target="_blank" rel="noopener">
+              Code source sur GitHub
+              <Icon name="external" size={16} />
+            </a>
+          </li>
+          <li>
+            <a href={`${REPO_URL}/issues`} target="_blank" rel="noopener">
+              Signaler un problème
+              <Icon name="external" size={16} />
+            </a>
+          </li>
+        </ul>
+      </div>
+    </footer>
+    <script>
+      const button = document.getElementById("theme")!;
+      const root = document.documentElement;
+      const stored = () => {
+        try {
+          return localStorage.getItem("color-scheme");
+        } catch {
+          return null;
+        }
+      };
+      function apply(dark: boolean) {
+        root.classList.toggle("dark", dark);
+        button.setAttribute("aria-pressed", String(dark));
+      }
+      apply(root.classList.contains("dark"));
+      button.addEventListener("click", () => {
+        const dark = !root.classList.contains("dark");
+        apply(dark);
+        try {
+          localStorage.setItem("color-scheme", dark ? "dark" : "light");
+        } catch {
+          /* stockage bloqué : le choix vaut pour cette page */
+        }
+      });
+      // Sans choix enregistré, on suit les changements de préférence du système.
+      matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+        if (!stored()) apply(e.matches);
+      });
+    </script>
+  </body>
+</html>

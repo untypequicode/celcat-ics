@@ -1,0 +1,44 @@
+---
+import { GUIDE_PAGES } from "../lib/pages.ts";
+import Icon from "./Icon.tsx";
+
+interface Props {
+  /** Chemin de la page courante, exclu de la liste. */
+  current?: string;
+  /** Libellé introductif. */
+  label?: string;
+  /** Affiche aussi la description de chaque guide. */
+  detailed?: boolean;
+}
+const { current, label, detailed = false } = Astro.props;
+const pages = GUIDE_PAGES.filter((g) => g.path !== current);
+---
+
+<nav aria-label="Guides">
+  {label && <p class="glabel">{label}</p>}
+  {
+    detailed ? (
+      <ul class="guides-list">
+        {pages.map((page) => (
+          <li>
+            <a href={page.path}>
+              <span>
+                <span class="g-t">{page.label}</span>
+                <span class="g-d">{page.description}</span>
+              </span>
+              <Icon name="arrow-right" size={20} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <ul class="glinks">
+        {pages.map((page) => (
+          <li>
+            <a href={page.path}>{page.label}</a>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</nav>

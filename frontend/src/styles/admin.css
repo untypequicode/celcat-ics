@@ -1,0 +1,270 @@
+/* Page de statistiques (/admin). Couleurs de séries validées (contraste, daltonisme) dans les deux thèmes. */
+.stats {
+  --serie-1: #006fa6;
+  --serie-2: #c77a12;
+  padding-block: 32px 72px;
+}
+.dark .stats {
+  --serie-1: #009de0;
+  --serie-2: #b87d24;
+}
+.stats h1 {
+  font: 500 clamp(1.875rem, 7vw, 2.75rem) / 1.08 var(--font-serif);
+}
+.stats h2:not(.sr) {
+  margin-top: 56px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+  font: 500 clamp(1.5rem, 5vw, 2rem) / 1.1 var(--font-serif);
+}
+.stats h1 em,
+.stats h2 em {
+  color: var(--blue);
+}
+.stats h3 {
+  font: 700 1rem/1.3 var(--font-sans);
+}
+.stats .hint {
+  max-width: 68ch;
+}
+.stats-err {
+  margin-top: 24px;
+  color: var(--danger);
+}
+.hero-n {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-top: 28px;
+  font-size: 1.125rem;
+}
+.hero-n b {
+  font: 700 clamp(3.5rem, 14vw, 5.5rem) / 1 var(--font-sans);
+  letter-spacing: -0.03em;
+}
+.stats-note {
+  margin-top: 8px;
+}
+.period {
+  margin-top: 36px;
+}
+.period .seg {
+  max-width: 340px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  margin: 24px 0 0;
+  border: 1px solid var(--line-soft);
+  background: var(--line-soft);
+}
+.tile {
+  padding: 16px;
+  background: var(--field);
+}
+.tile dt {
+  font-size: 0.875rem;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.tile dd {
+  margin: 6px 0 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.tile small {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.chart {
+  margin-top: 40px;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 8px;
+  font-size: 0.875rem;
+}
+.keys li,
+.tip-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.key {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--serie-1);
+}
+.key-2 {
+  background: var(--serie-2);
+}
+.plot {
+  position: relative;
+  height: 200px;
+  margin-top: 12px;
+  touch-action: pan-y;
+}
+.plot svg {
+  overflow: visible;
+}
+.grid,
+.cross {
+  stroke: var(--line-soft);
+  stroke-width: 1;
+}
+.cross {
+  stroke: var(--muted);
+}
+.tick {
+  fill: var(--muted);
+  font: 400 0.75rem var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.stroke-1 {
+  stroke: var(--serie-1);
+}
+.stroke-2 {
+  stroke: var(--serie-2);
+}
+.fill-1 {
+  fill: var(--serie-1);
+}
+.fill-2 {
+  fill: var(--serie-2);
+}
+.dot {
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+.tip {
+  position: absolute;
+  top: -8px;
+  min-width: 160px;
+  transform: translate(-50%, -100%);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tip-d {
+  color: var(--muted);
+}
+.pair {
+  display: grid;
+  gap: 40px 56px;
+  margin-top: 40px;
+}
+.ranked ul {
+  margin-top: 12px;
+}
+.ranked li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  padding-block: 8px;
+}
+.rk-n {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rk-v {
+  color: var(--muted);
+}
+.rk-b {
+  grid-column: 1 / -1;
+}
+.rk-b i,
+.meter i {
+  display: block;
+  min-width: 2px;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--serie-1);
+}
+.migration {
+  max-width: 68ch;
+  margin-top: 24px;
+}
+.meter {
+  margin-block: 12px 8px;
+  background: var(--tint);
+}
+.tt-h {
+  margin-top: 48px;
+}
+.scroll-x {
+  overflow-x: auto;
+  margin-top: 16px;
+}
+.stats table {
+  width: 100%;
+  font-size: 0.9375rem;
+}
+.stats th,
+.stats td {
+  padding: 10px 16px 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: right;
+  vertical-align: top;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.stats th:first-child,
+.stats .txt,
+.stats th:nth-last-child(-n + 2):not(.by-day th) {
+  text-align: left;
+}
+.stats thead th {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.stats tbody th {
+  min-width: 11rem;
+}
+.by-day tbody th {
+  min-width: 0;
+  white-space: nowrap;
+}
+.stats .txt:last-child {
+  white-space: nowrap;
+}
+.stats th small {
+  display: block;
+  color: var(--muted);
+}
+.by-day {
+  margin-top: 32px;
+}
+.by-day summary {
+  min-height: 44px;
+  padding-block: 10px;
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+@media (min-width: 768px) {
+  .pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}

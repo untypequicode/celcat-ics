@@ -1,0 +1,54 @@
+---
+import GuideLinks from "../components/GuideLinks.astro";
+import Icon from "../components/Icon.tsx";
+import { GUIDE_PAGES } from "../lib/pages.ts";
+import Page from "./Page.astro";
+
+interface Props {
+  /** Chemin de la page (voir GUIDE_PAGES). */
+  path: string;
+  /** H1 affiché. */
+  heading: string;
+  /** Phrase d'introduction. */
+  intro: string;
+}
+const { path, heading, intro } = Astro.props;
+const page = GUIDE_PAGES.find((g) => g.path === path)!;
+---
+
+<Page page={page}>
+  <div class="doc">
+    <nav aria-label="Fil d'Ariane">
+      <ol class="crumbs">
+        <li>
+          <a href="/">Celcat → ICS</a>
+          <Icon name="chevron-right" size={14} />
+        </li>
+        <li aria-current="page">{page.label}</li>
+      </ol>
+    </nav>
+
+    <h1>{heading}</h1>
+    <p class="doc-lead">{intro}</p>
+
+    <div class="prose-guide">
+      <slot />
+    </div>
+
+    <section class="doc-cta" aria-labelledby="cta-h">
+      <h2 id="cta-h">Pas encore de lien d'abonnement ?</h2>
+      <p>
+        Cherche ton groupe en quelques secondes, vois ta semaine, puis reviens ici si tu as besoin
+        d'aide pour l'ajouter à ton agenda.
+      </p>
+      <a href="/" class="btn btn-cta">
+        Générer mon lien
+        <Icon name="arrow-right" size={20} />
+      </a>
+    </section>
+
+    <div class="more-guides">
+      <GuideLinks current={page.path} label="Autres guides" />
+    </div>
+  </div>
+</Page>

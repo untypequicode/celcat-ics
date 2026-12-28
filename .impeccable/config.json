@@ -10,7 +10,7 @@
           "frontend/design/maquettes/index.html"
         ],
         "createdAt": "2026-12-13T12:18:09.580Z",
-        "reason": "Claude: comparison harness reuses the site's existing brand paper colour #F6F4EF from tailwind.config.js"
+        "reason": "Claude: comparison harness reuses the site's existing brand paper colour #F6F4EF from frontend/src/styles/main.css"
       },
       {
         "rule": "italic-serif-display",
@@ -25,13 +25,13 @@
         "rule": "overused-font",
         "value": "fraunces",
         "createdAt": "2026-12-13T12:20:40.657Z",
-        "reason": "Claude: Fraunces/Inter/Space Mono are the site's established typefaces (tailwind.config.js)"
+        "reason": "Claude: Fraunces/Inter/Space Mono are the site's established typefaces (frontend/src/styles/main.css)"
       },
       {
         "rule": "overused-font",
         "value": "inter",
         "createdAt": "2026-12-13T12:20:40.680Z",
-        "reason": "Claude: Fraunces/Inter/Space Mono are the site's established typefaces (tailwind.config.js)"
+        "reason": "Claude: Fraunces/Inter/Space Mono are the site's established typefaces (frontend/src/styles/main.css)"
       },
       {
         "rule": "cramped-padding",
@@ -49,7 +49,7 @@
           "frontend/design/maquettes/a-raffinee.html"
         ],
         "createdAt": "2026-12-13T12:42:51.107Z",
-        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (tailwind.config.js)"
+        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (frontend/src/styles/main.css)"
       },
       {
         "rule": "cream-palette",
@@ -58,7 +58,7 @@
           "frontend/design/maquettes/b-outil.html"
         ],
         "createdAt": "2026-12-13T12:42:51.131Z",
-        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (tailwind.config.js)"
+        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (frontend/src/styles/main.css)"
       },
       {
         "rule": "cream-palette",
@@ -67,7 +67,7 @@
           "frontend/design/maquettes/c-apercu.html"
         ],
         "createdAt": "2026-12-13T12:42:51.157Z",
-        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (tailwind.config.js)"
+        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (frontend/src/styles/main.css)"
       },
       {
         "rule": "cream-palette",
@@ -76,7 +76,7 @@
           "frontend/design/maquettes/m1-depliee.html"
         ],
         "createdAt": "2026-12-13T12:42:51.181Z",
-        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (tailwind.config.js)"
+        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (frontend/src/styles/main.css)"
       },
       {
         "rule": "cream-palette",
@@ -85,7 +85,7 @@
           "frontend/design/maquettes/m2-cote-a-cote.html"
         ],
         "createdAt": "2026-12-13T12:42:51.206Z",
-        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (tailwind.config.js)"
+        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (frontend/src/styles/main.css)"
       },
       {
         "rule": "cream-palette",
@@ -94,7 +94,7 @@
           "frontend/design/maquettes/m3-vue-agenda.html"
         ],
         "createdAt": "2026-12-13T12:42:51.232Z",
-        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (tailwind.config.js)"
+        "reason": "Claude: #F6F4EF is the site's existing brand paper colour (frontend/src/styles/main.css)"
       },
       {
         "rule": "design-system-font",

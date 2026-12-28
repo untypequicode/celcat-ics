@@ -26,10 +26,11 @@ Gratuit, sans compte, sans identifiants universitaires. Lit uniquement l'emploi 
 
 ## Capabilities and Constraints
 
-- Frontend Nuxt 4 (`frontend/`), backend Rust axum (`backend/`) qui sert `/calendar.ics` et `/resources`.
+- Site statique Astro 7 et Preact (`frontend/`), servi avec l'API (`/calendar.ics`, `/resources`) par un seul programme Rust (`backend/`).
+- Page de statistiques (`/admin`) sur une écoute séparée, réservée à l'hébergeur.
 - L'aperçu de la semaine lit le même fichier ICS que celui de l'abonnement (aucune route JSON dédiée), pour que l'aperçu corresponde exactement à l'agenda.
-- Options avancées : nom du calendrier, couleurs par type de cours (CM, TD, TP, Examen…), URL d'une autre instance Celcat, cookie de session (rare).
-- Statistiques Umami à conserver.
+- Options avancées : nom du calendrier, couleurs par type de cours (CM, TD, TP, Examen…), lien Celcat collé.
+- Mesure d'audience Umami à conserver sur l'instance publique (facultative pour les autres hébergeurs).
 
 ## Brand Commitments
 

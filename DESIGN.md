@@ -202,7 +202,7 @@ Une palette de papier et d'encre, à un seul accent bleu, avec la polychromie co
 
 **The Ink Inversion Rule.** L'état sélectionné ou survolé d'un contrôle carré est l'inversion encre/papier (fond ink, texte paper), pas une teinte d'accent.
 
-**The Course Colour Rule.** Les couleurs de cours vivent uniquement dans l'aperçu de la semaine et dans les pastilles de l'option « Couleurs par type de cours ». Leur texte est choisi automatiquement (blanc ou graphite) pour atteindre au moins 4,5:1 sur la teinte, et chaque bloc porte un filet noir à 30 % pour tenir sur les deux fonds. Palette par défaut (`frontend/app/utils/defaultColors.ts`), tirée du monde papier/encre : Cours/TD bleu signal #009DE0, Cours ocre #E8A33D, TD Machine sauge #6DBE8C, TP bleu profond #1F6F9F, QCM brique #C8402E, DS rouge sombre #9E2F22 ; une ligne ajoutée à la main part en brun neutre #8C7B6B. Jamais de violet ni de teintes Tailwind génériques. Les couleurs voyagent dans le paramètre `colors` du lien : changer la palette ne touche que les nouveaux liens.
+**The Course Colour Rule.** Les couleurs de cours vivent uniquement dans l'aperçu de la semaine et dans les pastilles de l'option « Couleurs par type de cours ». Leur texte est choisi automatiquement (blanc ou graphite) pour atteindre au moins 4,5:1 sur la teinte, et chaque bloc porte un filet noir à 30 % pour tenir sur les deux fonds. Palette par défaut (`frontend/src/lib/defaultColors.ts`), tirée du monde papier/encre : Cours/TD bleu signal #009DE0, Cours ocre #E8A33D, TD Machine sauge #6DBE8C, TP bleu profond #1F6F9F, QCM brique #C8402E, DS rouge sombre #9E2F22 ; une ligne ajoutée à la main part en brun neutre #8C7B6B. Jamais de violet ni de teintes Tailwind génériques. Les couleurs voyagent dans le paramètre `colors` du lien : changer la palette ne touche que les nouveaux liens.
 
 ## Typography
 
@@ -243,7 +243,7 @@ Le rythme est construit sur 4px : 4, 8, 12, 16, 20, 24, puis 36 et 56 pour les g
 
 ### Named Rules
 
-**The Single Question Rule.** Au premier écran, une seule décision visible : le champ de recherche. Les réglages (période, couleurs, nom, instance, cookie) restent dans la carte ou repliés dans « Plus d'options ».
+**The Single Question Rule.** Au premier écran, une seule décision visible : le champ de recherche. Les réglages (période, couleurs, nom, instance) restent dans la carte ou repliés dans « Plus d'options ».
 
 **The Vertical Colour List Rule.** Les couleurs par type de cours sont une liste verticale de lignes pleine largeur : pastille de 52px | code et description | bouton supprimer de 44px. Jamais une grille de couleurs multi-colonnes (rejetée explicitement par l'utilisateur : trop serrée, libellés tronqués).
 

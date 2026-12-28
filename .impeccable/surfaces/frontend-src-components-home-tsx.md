@@ -1,8 +1,8 @@
 ---
 version: 1
-slug: "frontend-app-pages-index-vue"
-primary_target: "frontend/app/pages/index.vue"
-related_targets: ["frontend/app/error.vue","frontend/app/components/guide/Page.vue"]
+slug: "frontend-src-components-home-tsx"
+primary_target: "frontend/src/components/Home.tsx"
+related_targets: ["frontend/src/pages/404.astro","frontend/src/layouts/Guide.astro"]
 ---
 
 # Surface : page d'accueil (générateur) + guides + 404

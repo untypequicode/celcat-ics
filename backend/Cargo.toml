@@ -1,43 +1,47 @@
 [package]
-name = "celcat-to-ics"
-version = "1.1.0"
-edition = "2021"
+name = "celcat-ics"
+version = "2.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
 
 [dependencies]
-# Serveur Web Asynchrone
-axum = "0.7"
-tokio = { version = "1.36", features = ["full"] }
-tower-http = { version = "0.5", features = ["cors", "trace"] }
+# Serveur web
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+tokio = { version = "1.47", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tower-http = { version = "0.6", features = ["cors"] }
 
-# Client HTTP
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "charset"] }
+# Client HTTP (racines de certificats embarquées : l'image finale ne contient que le binaire)
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots"] }
 
-# Sérialisation / Désérialisation
+# Données
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-envy = "0.4"
-dotenvy = "0.15"
-
-# Traitement des données
-icalendar = "0.16"
-chrono = { version = "0.4", features = ["serde"] }
-regex = "1.10"
+serde_json = "1.0.157"
+jiff = { version = "1.1", default-features = false, features = ["std", "static", "serde"] }
 html-escape = "0.2"
 sha2 = "0.10"
-hex = "0.4"
+base64 = "0.22"
 percent-encoding = "2.3"
-url = "2"
-chrono-tz = "0.8"
+url = "2.5.9"
 
-# Cache en mémoire asynchrone
+# Cache en mémoire
 moka = { version = "0.12", features = ["future"] }
 
-# Logs et erreurs
+# Compression des pages au démarrage
+brotli = { version = "8", default-features = false, features = ["std"] }
+
+# Configuration, logs et erreurs
+dotenvy = "0.15"
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt", "std"] }
 anyhow = "1.0"
-chacha20poly1305 = "0.10"
-base64 = "0.22"
 
 [dev-dependencies]
-tempfile = "3.27.0"
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+tempfile = "3"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = true
+# Pas de `panic = "abort"` : une panique dans une requête ne doit pas arrêter tout le serveur.

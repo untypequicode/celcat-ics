@@ -1,2 +1,7 @@
 allowBuilds:
   esbuild: true
+# Versions corrigées de dépendances indirectes (outils de construction). À retirer quand
+# svgo et vite-prerender-plugin les demanderont d'eux-mêmes : `pnpm audit` doit rester vide.
+overrides:
+  css-what: ^8.1.0
+  domutils: ^4.1.0

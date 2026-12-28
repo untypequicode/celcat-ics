@@ -271,7 +271,7 @@ Des rectangles d'encre qui s'inversent au survol, avec un léger enfoncement de 
 - **Small:** même style, 44px de haut, mono 400 0,8125rem, largeur au contenu (ajouter une couleur, réinitialiser).
 - **Icon:** carré de 44px, filet encre (navigation de semaine, bascule de thème) ou sans filet (effacer, supprimer une couleur, avec fond `--tint` au survol).
 - **Text button:** lien souligné bleu, 44px de haut minimum, pour les actions secondaires (« Changer », « Vérifier le lien », « Masquer »).
-- **Hover / Focus:** survol = inversion encre/papier en 150ms ; le bouton principal passe aussi à l'encre. Focus = contour de 3px bleu, décalé de 2px. Désactivé = 50 % d'opacité.
+- **Hover / Focus:** survol = inversion encre/papier en 150ms, avec un vrai pointeur seulement ; appui = échelle 0,97 en 120ms ; le bouton principal passe aussi à l'encre. Focus = contour de 3px bleu, décalé de 2px. Désactivé = 50 % d'opacité.
 
 ### Chips
 - **Style:** rectangles de 44px, filet encre d'1px, texte Inter 0,9375rem ; précédés d'un libellé mono brume (« Récemment » pour les dernières ressources choisies, avec un bouton texte « Effacer » ; « Par exemple » pour des suggestions tirées de l'instance).
@@ -301,7 +301,7 @@ Des rectangles d'encre qui s'inversent au survol, avec un léger enfoncement de 
 
 ### Plus d'options
 - **Déclencheur:** une rangée pleine largeur de 56px entre deux filets encre, titre mono 700 + sous-titre Inter brume, chevron qui pivote de 180°.
-- **Panneau:** groupes espacés de 24px, chacun titré en libellé section (mono majuscule brume). Ouverture par grille 0fr → 1fr en 450ms.
+- **Panneau:** groupes espacés de 24px, chacun titré en libellé section (mono majuscule brume). Ouverture par grille 0fr → 1fr en 280ms.
 - **Couleurs par type de cours:** liste verticale de lignes de 64px (cadre filet doux, fond champ) : pastille de couleur native de 44px dans une colonne de 52px | code du type en mono 700 éditable + description en brume | bouton supprimer de 44px (rouge au survol). Actions « Ajouter » et « Réinitialiser » en boutons small sous la liste.
 
 ### Aperçu de la semaine (signature)
@@ -310,7 +310,7 @@ La preuve que le lien marche : la vraie semaine de l'étudiant, lue depuis le m�
 - **Grille:** gouttière horaire collante de 46px (heures en mono 0,6875rem), en-têtes de jours collants (jour en mono majuscule, numéro en Fraunces), lignes d'heures en filet doux. Le jour courant prend la teinte `--tint` et son numéro passe en italique bleu.
 - **Blocs de cours:** rectangles à angles droits, fond de la couleur du type, texte lisible calculé, filet noir à 30 %, type en mono 700, titre en gras, salle dessous. Quand plusieurs cours se chevauchent, seul le titre reste. Les cours sur la journée entière vivent dans une bande collante sous l'en-tête.
 - **États:** squelettes en pointillés qui pulsent pendant le chargement ; voile central en pointillés avec un message Fraunces quand la semaine est vide.
-- **Mouvement:** à l'arrivée, les blocs montent de 6px en fondu, décalés de 45ms ; à 1024px, le panneau entre par la droite (20px). Tout est coupé en mouvement réduit.
+- **Mouvement:** à l'arrivée, les blocs montent de 6px en fondu, décalés de 30ms (12 rangs au plus) ; à 1024px, le panneau entre par la droite (20px). Tout est coupé en mouvement réduit.
 
 ## Do's and Don'ts
 
@@ -322,7 +322,7 @@ La preuve que le lien marche : la vraie semaine de l'étudiant, lue depuis le m�
 - **Do** donner à toute cible tactile au moins 44px de côté (champs 48px, boutons 52–64px, options et rangées 56px).
 - **Do** garder un contraste AA partout, y compris sur les blocs de cours (texte calculé par `readableOn`).
 - **Do** montrer un focus visible : contour bleu de 3px, décalé de 2px.
-- **Do** n'animer l'entrée du héros qu'en translation (6px, 600ms) sans fondu, pour que le h1 (LCP) soit lisible dès la première peinture.
+- **Do** n'animer l'entrée du héros qu'en translation (6px, 400ms) sans fondu, pour que le h1 (LCP) soit lisible dès la première peinture.
 - **Do** couper animations et transitions sous `prefers-reduced-motion: reduce`.
 - **Do** présenter les couleurs par type comme une liste verticale de lignes pleine largeur (52px | texte | 44px).
 

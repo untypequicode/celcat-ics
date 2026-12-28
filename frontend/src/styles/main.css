@@ -204,7 +204,7 @@ h3 {
   background: transparent;
   border: 1px solid var(--line);
   color: var(--ink);
-  transition: background-color 0.15s, color 0.15s;
+  transition: background-color 0.15s, color 0.15s, transform 0.12s var(--ease);
 }
 @media (hover: hover) {
   .theme-btn:hover {
@@ -213,10 +213,10 @@ h3 {
   }
 }
 .theme-btn:active {
-  transform: translateY(1px);
+  transform: scale(0.97);
 }
 .theme-btn svg {
-  transition: transform 0.4s var(--ease);
+  transition: transform 0.28s var(--ease);
 }
 .dark .theme-btn svg {
   transform: rotate(180deg);
@@ -234,7 +234,7 @@ h3 {
 }
 .z-hero {
   padding-top: clamp(28px, 9vh, 88px);
-  transition: padding-top 0.45s var(--ease);
+  transition: padding-top 0.28s var(--ease);
 }
 .has .z-hero {
   padding-top: 24px;
@@ -246,7 +246,7 @@ h3 {
 .hx {
   display: grid;
   grid-template-rows: 1fr;
-  transition: grid-template-rows 0.45s var(--ease), opacity 0.3s, visibility 0s;
+  transition: grid-template-rows 0.28s var(--ease), opacity 0.2s, visibility 0s;
 }
 .hx > .hi {
   min-height: 0;
@@ -258,8 +258,8 @@ h3 {
   grid-template-rows: 0fr;
   opacity: 0;
   visibility: hidden;
-  transition: grid-template-rows 0.45s var(--ease), opacity 0.25s,
-    visibility 0s 0.45s;
+  transition: grid-template-rows 0.28s var(--ease), opacity 0.16s,
+    visibility 0s 0.28s;
 }
 
 h1.hero-h {
@@ -267,7 +267,7 @@ h1.hero-h {
   letter-spacing: -0.02em;
   margin: 0 0 14px;
   text-wrap: balance;
-  transition: font-size 0.45s var(--ease);
+  transition: font-size 0.28s var(--ease);
 }
 h1.hero-h em,
 .sec h2 em {
@@ -495,7 +495,7 @@ h1.hero-h em,
   border: 1px solid var(--line);
   border-radius: 0;
   font-size: 0.9375rem;
-  transition: background-color 0.15s, color 0.15s;
+  transition: background-color 0.15s, color 0.15s, transform 0.12s var(--ease);
 }
 @media (hover: hover) {
   .chip:hover {
@@ -504,7 +504,7 @@ h1.hero-h em,
   }
 }
 .chip:active {
-  transform: translateY(1px);
+  transform: scale(0.97);
 }
 .unofficial {
   margin: 12px 0 0;
@@ -518,12 +518,12 @@ h1.hero-h em,
   display: grid;
   grid-template-rows: 0fr;
   visibility: hidden;
-  transition: grid-template-rows 0.45s var(--ease), visibility 0s 0.45s;
+  transition: grid-template-rows 0.28s var(--ease), visibility 0s 0.28s;
 }
 .reveal.open {
   grid-template-rows: 1fr;
   visibility: visible;
-  transition: grid-template-rows 0.45s var(--ease), visibility 0s;
+  transition: grid-template-rows 0.28s var(--ease), visibility 0s;
 }
 .reveal > .inner {
   overflow: hidden;
@@ -609,7 +609,7 @@ fieldset {
   font: 400 0.8125rem/1.25 var(--font-mono);
   letter-spacing: 0.02em;
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
+  transition: background-color 0.15s, color 0.15s, transform 0.12s var(--ease);
 }
 .seg label + label span {
   border-left: 1px solid var(--line);
@@ -725,7 +725,7 @@ input:checked + span .reco {
   text-decoration: none;
   border-radius: 0;
   transition: background-color 0.15s, color 0.15s, border-color 0.15s,
-    transform 0.1s;
+    transform 0.12s var(--ease);
 }
 @media (hover: hover) {
   .btn:hover {
@@ -734,7 +734,7 @@ input:checked + span .reco {
   }
 }
 .btn:active {
-  transform: translateY(1px);
+  transform: scale(0.97);
 }
 .btn:disabled,
 .btn[aria-disabled="true"] {
@@ -1086,6 +1086,7 @@ input:checked + span .reco {
   gap: 4px;
 }
 .nb {
+  transition: transform 0.12s var(--ease);
   width: 44px;
   height: 44px;
   display: grid;
@@ -1101,12 +1102,13 @@ input:checked + span .reco {
   }
 }
 .nb:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: scale(0.97);
 }
 .nb:disabled {
   opacity: 0.4;
 }
 .today-btn {
+  transition: transform 0.12s var(--ease);
   height: 44px;
   padding: 0 12px;
   background: none;
@@ -1118,6 +1120,9 @@ input:checked + span .reco {
     background: var(--ink);
     color: var(--paper);
   }
+}
+.today-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .today-btn:disabled {
   opacity: 0.4;
@@ -1401,9 +1406,9 @@ input:checked + span .reco {
   }
   .stage.anim .ev:not(.ghost),
   .stage.anim .ad {
-    animation: evin 0.5s var(--ease) both;
+    animation: evin 0.3s var(--ease) both;
     /* Plafonné : avec une semaine chargée, les derniers cours attendaient plus d'une seconde. */
-    animation-delay: calc(min(var(--i, 0), 12) * 45ms);
+    animation-delay: calc(min(var(--i, 0), 12) * 30ms);
   }
   @keyframes pulse {
     50% {
@@ -1736,7 +1741,7 @@ input:checked + span .reco {
   }
   .z-hero h1.hero-h,
   .z-hero .hx > .hi > * {
-    animation: rise 0.6s var(--ease) both;
+    animation: rise 0.4s var(--ease) both;
   }
 }
 
@@ -1828,7 +1833,7 @@ input:checked + span .reco {
   }
   @media (prefers-reduced-motion: no-preference) {
     .layout.pv-open .pv {
-      animation: pvin 0.5s var(--ease) both;
+      animation: pvin 0.28s var(--ease) both;
     }
   }
 }

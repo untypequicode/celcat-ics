@@ -111,12 +111,12 @@ export default function Home() {
     }
     void hero.current.offsetWidth;
     for (const z of zones) {
-      z.style.transition = "transform .5s var(--ease)";
+      z.style.transition = "transform .28s var(--ease)";
       z.style.transform = "";
     }
     // Un nouveau glissement annule la fin du précédent, sinon elle le couperait net.
     clearTimeout(settle.current);
-    settle.current = setTimeout(() => zones.forEach((z) => (z.style.transition = "")), 560);
+    settle.current = setTimeout(() => zones.forEach((z) => (z.style.transition = "")), 320);
   }, [cardOpen.value, pvOpen]);
 
   const picked = form.picked.value;

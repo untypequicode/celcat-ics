@@ -3,6 +3,7 @@
 }:
 pkgs.mkShell {
   nativeBuildInputs = with pkgs.buildPackages; [
+    nodejs
     pnpm
 
     cargo
@@ -10,5 +11,6 @@ pkgs.mkShell {
     rustfmt
     clippy
     rust-analyzer
+    cargo-audit
   ];
 }

@@ -1,0 +1,11 @@
+*
+!backend/Cargo.toml
+!backend/Cargo.lock
+!backend/src
+!frontend/package.json
+!frontend/pnpm-lock.yaml
+!frontend/pnpm-workspace.yaml
+!frontend/tsconfig.json
+!frontend/astro.config.mjs
+!frontend/src
+!frontend/public
